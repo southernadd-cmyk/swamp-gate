@@ -1,8 +1,11 @@
 // The picture: a moonlit gate drawn on a 112 x 70 pixel canvas, shown at a whole-number scale so the
-// toadz (36 x 36) and the swamp share the same pixels. Decorative: everything here is also in words.
+// toadz (36 x 36) and the swamp share the same pixels. While a toad is being judged the view moves in close,
+// so it is as large as the space allows. Decorative: everything here is also in words.
 (function (root) {
   'use strict';
   const W = 112, H = 70, PW = 168, PH = 105, S = 36, COLS = 20, FLOOR = 60, FEET = 29;
+  // The close view: the smallest piece of the picture that holds the toad, the gate and some goods.
+  const CLOSE_W = 72, CLOSE_H = 41, CLOSE_HOME = 34, GOODS_X = 71, GOODS_END = 85;
   const C = { sky: '#10262c', sky2: '#17353a', far: '#1d4341', moon: '#e8e2b4', moon2: '#d3cc98', water: '#1b4a4c', glint: '#3c7a72',
     stone: '#4b5a58', stone2: '#394745', edge: '#0a1518', wood: '#6d4f35', wood2: '#513823', bar: '#1a2526', lamp: '#ffc95c', banner: '#7b3f86', crown: '#ffd23f', reed: '#0c1c1e', free: '#2f6d4f', lily: '#4f9a53', lily2: '#38773f' };
 
@@ -15,8 +18,8 @@
   ];
   function create(canvas, sheet, reduced, props) {
     const g = canvas.getContext('2d');
-    let state = { mode: 'title', toadz: [] }, mover = null, arrive = 0, raf = 0, last = 0, night = 1;
-    function size(w, h) { if (canvas.width !== w) { canvas.width = w; canvas.height = h; g.imageSmoothingEnabled = false; fit(); } }
+    let state = { mode: 'title', toadz: [] }, mover = null, arrive = 0, raf = 0, last = 0, night = 1, view = [0, 0];
+    function size(w, h) { view = [0, 0]; if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; g.imageSmoothingEnabled = false; fit(); } }
     const px = (c, x, y, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
     const disc = (c, cx, cy, r) => { for (let y = -r; y <= r; y++) { const w = Math.floor(Math.sqrt(r * r - y * y)); px(c, cx - w, cy + y, w * 2 + 1, 1); } };
     function toad(sprite, x, feet, flip) {
@@ -57,7 +60,11 @@
       for (let x = 32; x < W; x += 11) px(C.wood2, x, FLOOR + 1, 1, 4);
       for (let x = 36; x < W; x += 28) px(C.wood2, x, FLOOR + 6, 3, 8);
     }
-    const HOME = 49;
+    // A moon of radius r behind the toad, so its outline stays clear.
+    function moon(cx, cy, r) {
+      disc(C.moon2, cx + 1, cy + 1, r); disc(C.moon, cx, cy, r);
+      px(C.moon2, cx - 15, cy - 14, 5, 3); px(C.moon2, cx + 14, cy + 9, 4, 3); px(C.moon2, cx + 8, cy - 18, 3, 2);
+    }
     function draw(t) {
       if (state.mode === 'pond') {
         // A wider view, so ten toadz fit in three rows.
@@ -74,13 +81,16 @@
         });
         fireflies(t); return;
       }
-      sky(t);
-      disc(C.moon2, 68, 37, 26); disc(C.moon, 67, 36, 26); px(C.moon2, 52, 22, 5, 3); px(C.moon2, 81, 45, 4, 3); px(C.moon2, 75, 18, 3, 2);
-      swamp(t); // the moon sits low: redraw its glow behind the toad above the water
-      g.save(); g.beginPath(); g.rect(30, 8, 80, 52); g.clip(); disc(C.moon2, 68, 37, 26); disc(C.moon, 67, 36, 26); px(C.moon2, 52, 22, 5, 3); px(C.moon2, 81, 45, 4, 3); px(C.moon2, 75, 18, 3, 2); g.restore();
+      const close = state.close, HOME = close ? CLOSE_HOME : 49, right = view[0] + canvas.width;
+      g.save(); g.translate(-view[0], -view[1]);
+      sky(t); swamp(t);
+      g.save(); g.beginPath(); g.rect(29, 8, 81, 52); g.clip(); if (close) moon(CLOSE_HOME + 18, 45, 21); else moon(67, 36, 26); g.restore();
       dock(); reeds(100, 4);
       // Beyond the toad's edge, so goods never sit behind a hat or a fly.
-      if (state.mode === 'gate' && props.naturalWidth) for (const [name, x, up] of GOODS[(night - 1) % GOODS.length]) { const [sx, w, h] = ITEM[name]; g.drawImage(props, sx, 0, w, h, x, FLOOR + 1 - h - up, w, h); }
+      if (state.mode === 'gate' && props.naturalWidth) {
+        const group = GOODS[(night - 1) % GOODS.length], shift = close ? Math.min(...group.map(i => i[1])) - GOODS_X : 0;
+        for (const [name, gx, up] of group) { const [sx, w, h] = ITEM[name], x = gx - shift; if (x + w <= right) g.drawImage(props, sx, 0, w, h, x, FLOOR + 1 - h - up, w, h); }
+      }
       let open = 0;
       if (mover) {
         const p = Math.min(1, (t - mover.at) / mover.ms), hop = -Math.abs(Math.sin(p * Math.PI * 3)) * 7;
@@ -96,30 +106,45 @@
         toad(state.sprite, HOME + (1 - p) * 60, FLOOR - Math.abs(Math.sin(p * Math.PI * 2)) * 7 * (p < 1), false);
       }
       fireflies(t);
+      g.restore();
     }
     function loop(t) { raf = 0; if (t - last > 32) { last = t; draw(t); } if (!reduced() && !document.hidden) raf = requestAnimationFrame(loop); }
     function refresh() { if (!sheet.complete || !sheet.naturalWidth) return; if (reduced()) { mover = null; arrive = -1e9; } draw(performance.now()); if (!raf && !reduced() && !document.hidden) raf = requestAnimationFrame(loop); }
     sheet.addEventListener('load', refresh); props.addEventListener('load', refresh);
     document.addEventListener('visibilitychange', refresh);
     function fit() {
-      const w = canvas.width, h = canvas.height, box = canvas.parentElement.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+      const box = canvas.parentElement.getBoundingClientRect(), d = window.devicePixelRatio || 1;
       if (!box.width) return;   // hidden behind a comparison page: keep the last size
-      const k = Math.max(1, Math.floor(Math.min(box.width / w, box.height > 40 ? box.height / h : 1e9) * d));
+      if (state.close) { fitClose(box.width - 8, box.height - 6, d); return; }   // less the frame
+      const w = canvas.width, h = canvas.height, k = Math.max(1, Math.floor(Math.min(box.width / w, box.height > 40 ? box.height / h : 1e9) * d));
       canvas.style.width = w * k / d + 'px'; canvas.style.height = h * k / d + 'px';
+    }
+    // The largest whole-number scale at which the close view fits. Any space left over shows more of the
+    // scene, so the picture always reaches down to the papers.
+    function fitClose(bw, bh, d) {
+      const k = Math.max(1, Math.floor(Math.min(bw / CLOSE_W, bh / CLOSE_H) * d));
+      const w = Math.max(CLOSE_W, Math.min(W, Math.floor(bw * d / k))), h = Math.max(CLOSE_H, Math.min(H, Math.floor(bh * d / k)));
+      const bottom = Math.min(H, H - 3 + Math.max(0, h - 44));
+      view = [Math.max(0, GOODS_END - w), bottom - h];
+      canvas.style.width = w * k / d + 'px'; canvas.style.height = h * k / d + 'px';
+      if (canvas.width === w && canvas.height === h) return;
+      canvas.width = w; canvas.height = h; g.imageSmoothingEnabled = false;
+      if (sheet.complete && sheet.naturalWidth) draw(performance.now());   // a new size clears the canvas
     }
     size(W, H);
     new ResizeObserver(fit).observe(canvas.parentElement);
     return {
       fit, refresh,
       night(n) { night = n; },
-      title(sprites) { size(W, H); state = { mode: 'title', toadz: sprites, sprite: null }; mover = null; refresh(); },
-      pond(sprites) { size(PW, PH); state = { mode: 'pond', toadz: sprites, sprite: null }; mover = null; refresh(); },
-      empty() { size(W, H); state = { mode: 'gate', sprite: null }; refresh(); },
+      title(sprites) { state = { mode: 'title', toadz: sprites, sprite: null }; size(W, H); mover = null; refresh(); },
+      pond(sprites) { state = { mode: 'pond', toadz: sprites, sprite: null }; size(PW, PH); mover = null; refresh(); },
+      empty() { state = { mode: 'gate', sprite: null }; size(W, H); refresh(); },
       // The toad at the window. leaving: {sprite, letIn} for the one that has just been dealt with.
-      show(sprite, leaving) {
-        size(W, H);
+      // close: move in, for judging it.
+      show(sprite, leaving, close = false) {
         const same = state.mode === 'gate' && state.sprite === sprite && !leaving;
-        state = { mode: 'gate', sprite };
+        state = { mode: 'gate', sprite, close };
+        if (close) fit(); else size(W, H);
         if (!same) { arrive = performance.now(); mover = leaving && !reduced() ? { ...leaving, at: performance.now(), ms: 700 } : null; }
         refresh();
       },

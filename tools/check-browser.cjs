@@ -1,10 +1,11 @@
 // Plays the game in a real browser: whole games at several sizes, one and two switches, the hub, axe.
 // node tools/check-browser.cjs [folder whose node_modules has playwright and axe-core] [screenshot folder]
+// To run it in parts side by side, give each part its own CHECK_PORT and a CHECK_ONLY pattern of job names.
 'use strict';
 const path = require('path'), { spawn } = require('child_process'), { createRequire } = require('module');
 const from = createRequire(path.resolve(process.argv[2] || path.join(__dirname, '../../switch'), 'x.js'));
 const { chromium } = from('playwright'), axe = from.resolve('axe-core/axe.min.js'), shots = process.argv[3];
-const PORT = 8152, URL = `http://localhost:${PORT}/`;
+const PORT = Number(process.env.CHECK_PORT) || 8152, ONLY = new RegExp(process.env.CHECK_ONLY || ''), URL = `http://localhost:${PORT}/`;
 const failures = [], ok = (c, m) => { if (!c) failures.push(m); };
 const quiet = { 'swamp-gate-prefs': JSON.stringify({ voice: { enabled: false } }) };
 
@@ -41,13 +42,18 @@ const playGames = ({ level, games }) => (async () => {
     const st = box('status'), last = [...document.querySelectorAll('#info > :not([hidden])')].at(-1).getBoundingClientRect(), pa = document.getElementById('papers');
     if (last.bottom > st.top + 1) note(tag + ': notes over status', last.bottom - st.top);
     if (box('canvas').bottom > (pa.hidden ? st.top : box('papers').top) + 1) note(tag + ': picture overlaps', 1);
+    if (!pa.hidden && box('papers').top - box('canvas').bottom > 30) note(tag + ': papers far from the toad', box('papers').top - box('canvas').bottom);
+    const scale = box('canvas').width / document.getElementById('canvas').width; if (scale < 6) note(tag + ': toad small, scale', scale);
+    // Look closely must not move the picture, unless the words below it need a third line.
+    if (st.height < 60 && window.gateAt && window.gateAt.night === tag0().split(' · ')[0] && Math.abs(window.gateAt.top - box('papers').top) > 1) note(tag + ': papers moved', Math.abs(window.gateAt.top - box('papers').top));
+    window.gateAt = { night: tag0().split(' · ')[0], top: box('papers').top };
     if (box('canvas').width < 330) note(tag + ': picture small', box('canvas').width);
   };
   for (let g = 0; g < games; g++) {
     (btn('New game') || btn('Play again')).click(); check(); btn(level).click();
     for (let n = 0; n < 3000; n++) {
       if (playing()) {
-        btn('Look closely').click(); await new Promise(r => requestAnimationFrame(r)); check();
+        check(); btn('Look closely').click(); await new Promise(r => requestAnimationFrame(r)); check();
         if (n % 9 === 0) { btn('Compare types').click(); check(); for (let i = 0; i < 6; i++) { btn('Next: ').click(); check(); } btn('Back').click(); if (!playing()) note('Compare did not return to the gate', 1); }
         const r = JSON.parse(localStorage.getItem('swamp-gate-run')), e = GateRules.tonight(r);
         const good = e.role === 'friend' || !GateRules.brokenBy(e, GateRules.decreesOf(r)).length;
@@ -92,7 +98,7 @@ const playTo = async (page, level, until) => { await page.evaluate(({ level, unt
   const server = spawn(process.execPath, [path.join(__dirname, 'serve.cjs'), PORT], { stdio: ['ignore', 'pipe', 'inherit'] });
   await new Promise(r => server.stdout.once('data', r));
   const browser = await chromium.launch(), jobs = [];
-  const job = (name, fn) => jobs.push(fn().then(() => console.log('done  ' + name), e => failures.push(name + ': ' + e.message.split('\n')[0])));
+  const job = (name, fn) => ONLY.test(name) && jobs.push(fn().then(() => console.log('done  ' + name), e => failures.push(name + ': ' + e.message.split('\n')[0])));
   try {
     for (const size of [[1280, 720], [1366, 768], [1024, 768]]) for (const text of ['standard', 'large']) job(`games ${size} ${text}`, async () => {
       const page = await open(browser, size, { 'swamp-gate-display': JSON.stringify({ text, contrast: null }) });
@@ -148,12 +154,12 @@ const playTo = async (page, level, until) => { await page.evaluate(({ level, unt
       ok(/^New tonight: What is on its head/.test(await title()), 'no lesson before night one: ' + await title());
       await tap('Space'); await tap('Enter'); ok(/Kinds of hat/.test(await title()), 'second lesson is ' + await title());
       await tap('Space'); await tap('Enter'); ok(/^Night 1/.test(await title()), 'level did not start: ' + await title());
-      await tap('Space'); await tap('Enter'); ok(/^Toad 1/.test(await title()), 'gate did not open');
+      await tap('Space'); await tap('Enter'); ok(/^Night 1 of 7 · Toad 1/.test(await title()), 'gate did not open');
       await tap('Space', 3); await tap('Enter'); ok(/toad|robot|skeleton/i.test(await page.textContent('#status')), 'Look closely said nothing');
       ok(await hi() === 'Look closely', 'highlight moved after Look closely');
-      await tap('Space', 5); ok(await hi() === 'Let through', 'loop gave ' + await hi()); await tap('Enter'); ok(/^Toad 2/.test(await title()), 'choice was not taken');
+      await tap('Space', 5); ok(await hi() === 'Let through', 'loop gave ' + await hi()); await tap('Enter'); ok(/^Night 1 of 7 · Toad 2/.test(await title()), 'choice was not taken');
       ok(await hi() === 'Space to scan', 'next toad did not open at the blank stop');
-      await page.reload(); await tap('Space'); ok(/^Continue/.test(await hi()), 'no saved game after reload'); await tap('Enter'); ok(/^Toad 2/.test(await title()), 'save did not resume');
+      await page.reload(); await tap('Space'); ok(/^Continue/.test(await hi()), 'no saved game after reload'); await tap('Enter'); ok(/^Night 1 of 7 · Toad 2/.test(await title()), 'save did not resume');
     });
     job('one switch in the hub', async () => {
       const page = await open(browser, [1280, 720], {}); await night(page, 'standard', 6);

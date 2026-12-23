@@ -147,13 +147,15 @@
     }
     $('tip').hidden = false; $('tip').replaceChildren(el('h2', last ? 'Tilly\'s disguise' : 'The boat: ' + seatWords(R.seatsLeft(run)) + ' left'), ul);
     if (e && e.papers) {
-      // Look closely adds a second row, so the papers and the toad can be compared straight down.
+      // Look closely fills in a second row, so the papers and the toad can be compared straight down.
+      // Its space is kept from the start, so the picture does not move when it appears.
       const rows = R.compare(R.toadOf(e), e.papers), table = el('table'), row = (name, cells) => {
         const tr = el('tr'), th = el('th', name); th.scope = 'row'; tr.append(th, ...cells); return tr;
       };
       const head = el('tr'); head.append(el('td', ''), ...rows.map(r => { const th = el('th', r.name); th.scope = 'col'; return th; }));
       table.append(head, row('Papers say', rows.map(r => el('td', r.says))));
-      if (looked) table.append(row('You see', rows.map(r => el('td', r.sees + (marksOn() ? r.match ? ' ✓' : ' ✗' : '')))));
+      const seen = row('You see', rows.map(r => el('td', looked ? r.sees + (marksOn() ? r.match ? ' ✓' : ' ✗' : '') : '')));
+      seen.className = looked ? '' : 'later'; table.append(seen);
       $('papers').hidden = false; $('papers').replaceChildren(table);
     }
   }
@@ -399,7 +401,7 @@
     scene.night(run.night); scene.empty();
     const paras = introParas(), read = 'Night ' + run.night + '. ' + paras.join(' ') + ' ' + rulesWords() + ' ' + tipWords();
     show({
-      title: 'Night ' + run.night + ' of ' + R.NIGHTS, night: true, paragraphs: paras, say: read, keepId,
+      title: nightWords(), night: true, paragraphs: paras, say: read, keepId,
       choices: [
         { id: 'start', label: 'Open the gate', act: () => { run.phase = 'play'; saveRun(); showPlay({ say: toadWords() }); } },
         { id: 'boat', label: run.night === R.NIGHTS ? 'Tilly\'s disguise' : 'Who wants a seat', act: () => showBoat(() => showIntro('boat')) },
@@ -410,6 +412,7 @@
     });
   }
 
+  const nightWords = () => 'Night ' + run.night + ' of ' + R.NIGHTS;
   const claim = () => '“Psst. The boat?”' + (run.night < R.NIGHTS ? ' ' + seatWords(R.seatsLeft(run)).replace(/^./, c => c.toUpperCase()) + ' left.' : '');
   const warning = () => R.warned(run) ? ' Dot signals from the reeds: that one is a spy!' : '';
   function toadWords() {
@@ -425,20 +428,21 @@
   function showPlay({ say = null, keepId = null, redraw = false, keepLook = false, feedback = '', leaving = null } = {}) {
     if (!redraw && !keepLook) looked = help.describe;
     const e = R.tonight(run);
-    scene.night(run.night); scene.show(sprite(e.toad), leaving);
+    scene.night(run.night); scene.show(sprite(e.toad), leaving, true);
     const status = looked ? seenWords() : e.role ? claim() + warning() : '';
     show({
-      title: 'Toad ' + (run.index + 1) + ' of ' + run.queue.length, playing: true, night: true, redraw, keepId, say,
+      title: nightWords() + ' · Toad ' + (run.index + 1) + ' of ' + run.queue.length, playing: true, night: true, redraw, keepId, say,
       status: [feedback, status].filter(Boolean).join(' '),
       choices: [
         { id: 'in', label: e.role && run.night < R.NIGHTS && R.seatsLeft(run) ? 'Give a seat' : 'Let through', act: () => decide(true) },
         { id: 'out', label: 'Turn away', act: () => decide(false) },
         { id: 'look', label: 'Look closely', act: () => { looked = true; showPlay({ redraw: true, keepId: 'look' }); speakHeld(lookWords()); } },
         { id: 'compare', label: 'Compare types', act: () => showCompare(() => showPlay({ keepId: 'compare', keepLook: true })) },
-        { id: 'rules', label: 'Hear the rules', act: () => speakHeld(rulesWords() + ' ' + tipWords() + ' Suspicion ' + run.suspicion + ' of ' + R.MAX_SUSPICION + '.') },
+        { id: 'rules', label: 'Hear the rules', act: () => speakHeld(nightWords() + '. ' + rulesWords() + ' ' + tipWords() + ' Suspicion ' + run.suspicion + ' of ' + R.MAX_SUSPICION + '.') },
         { id: 'menu', label: 'Menu', act: () => showPause() },
       ],
     });
+    scene.fit();   // now that the page is laid out
   }
   // The scan waits until a long reading has finished.
   function speakHeld(words) { scanner.hold(); speech.speak(words, () => scanner.release()); }
