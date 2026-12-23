@@ -2,6 +2,7 @@
 
 A story and deduction game for one or two switches. King Gremplin has locked your sister in his tower. Guard his gate, check toadz against his rules, and choose who gets a seat in the escape boat. No time limits: the challenge comes from who to give a seat to, and what it costs. One boat leaves on the seventh night, with fewer seats than the eleven toadz who ask, and the number only goes down as they are filled. No one game can save everybody: the long goal is a happy ending for all 12 (Tilly and 11 toadz) over several games.
 
+- Play: https://southernadd-cmyk.github.io/swamp-gate/
 - Play locally: `node tools/serve.cjs 8151`, then open http://localhost:8151
 - Test: `npm test`
 - `js/rules.js` holds all the rules and has no screen code. Nights, rules and spies are the `PLAN`, `LENGTH` and `SPIES` tables; the boat, crew, questions and rescue are `ASKERS`, `PEOPLE`, `SEATS`, `QUESTIONS` and `PLANS`. New rules get a comparison page through `PAGE_FOR`.
@@ -14,4 +15,6 @@ A story and deduction game for one or two switches. King Gremplin has locked you
 - `assets/props.png` is made by `tools/build_props.py`. It is CC BY-SA 3.0: keep its credit in the game and in CREDITS.md.
 - `tools/hub-fixture.html` stands in for the hub.
 
-Both hub flags in `hub.config.json` are false until the game has been tried with a physical switch.
+- `cover.webp` is made by `tools/build_cover.cjs`.
+
+A push to `main` runs the tests and publishes the game. The Switch Game Hub lists it while `hubs.switch` in `hub.config.json` is true; set it to false to take the game off the hub.
