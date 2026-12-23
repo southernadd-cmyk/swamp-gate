@@ -1,0 +1,200 @@
+// Plays the game in a real browser: whole games at several sizes, one and two switches, the hub, axe.
+// node tools/check-browser.cjs [folder whose node_modules has playwright and axe-core] [screenshot folder]
+'use strict';
+const path = require('path'), { spawn } = require('child_process'), { createRequire } = require('module');
+const from = createRequire(path.resolve(process.argv[2] || path.join(__dirname, '../../switch'), 'x.js'));
+const { chromium } = from('playwright'), axe = from.resolve('axe-core/axe.min.js'), shots = process.argv[3];
+const PORT = 8152, URL = `http://localhost:${PORT}/`;
+const failures = [], ok = (c, m) => { if (!c) failures.push(m); };
+const quiet = { 'swamp-gate-prefs': JSON.stringify({ voice: { enabled: false } }) };
+
+async function open(browser, size, stored, url = URL) {
+  const ctx = await browser.newContext({ viewport: { width: size[0], height: size[1] }, reducedMotion: stored.moving ? 'no-preference' : 'reduce' });
+  const page = await ctx.newPage();
+  const shoot = page.screenshot.bind(page); page.screenshot = async o => { await page.waitForTimeout(250); return shoot(o); };   // let pictures finish drawing
+  page.on('pageerror', e => failures.push('page error: ' + e.message));
+  page.on('console', m => { if (m.type() === 'error') failures.push('console: ' + m.text()); });
+  await page.goto(url);
+  await page.evaluate(s => { for (const k in s) localStorage.setItem(k, s[k]); }, { ...quiet, ...stored });
+  await page.reload(); await page.evaluate(() => document.fonts.ready);
+  return page;
+}
+// Whole games by clicking, with mistakes, checking that nothing overlaps or runs off the screen.
+const playGames = ({ level, games }) => (async () => {
+  const issues = {}, note = (k, v) => { issues[k] = Math.max(issues[k] || 0, Math.round(v)); };
+  const btn = t => [...document.querySelectorAll('.btn')].find(b => b.textContent.startsWith(t));
+  const box = id => document.getElementById(id).getBoundingClientRect(), playing = () => document.body.classList.contains('playing');
+  const pa0 = () => document.getElementById('papers').hidden;
+  let ended = 0, screens = 0; const seen = {};
+  const tag0 = () => document.getElementById('screen-title').textContent;
+  const check = () => {
+    screens++;
+    const tag = (playing() ? 'gate' : document.getElementById('screen-title').textContent);
+    if (document.documentElement.scrollHeight > innerHeight + 1) note(tag + ': page scrolls', document.documentElement.scrollHeight - innerHeight);
+    for (const b of document.querySelectorAll('.btn')) { if (b.getBoundingClientRect().bottom > innerHeight) note(tag + ': button off screen', 1); if (b.scrollWidth > b.clientWidth + 1) note(tag + ': clipped ' + b.textContent, 1); }
+    for (const f of document.querySelectorAll('#cards figure')) if (f.scrollWidth > f.clientWidth + 1 || f.getBoundingClientRect().right > innerWidth) note(tag + ': card too wide', 1);
+    const im = document.getElementById('portrait'); if (!im.hidden && im.getBoundingClientRect().width < 200) note(tag + ': portrait small', im.getBoundingClientRect().width);
+    const bo = document.getElementById('info').getBoundingClientRect(), ch = document.getElementById('choices').getBoundingClientRect(); if (!playing() && bo.bottom > ch.top + 1 && bo.right > ch.left + 1 && bo.left < ch.right - 1) note(tag + ': words over buttons', bo.bottom - ch.top);
+    const inside = [...document.querySelectorAll('#info > :not([hidden])')].at(-1); if (inside && inside.getBoundingClientRect().bottom > Math.min(document.getElementById('status').textContent ? box('status').top : 1e9, ch.top) + 1 && bo.left < ch.right - 1 && !playing()) note(tag + ': words overlap', inside.getBoundingClientRect().bottom - ch.top);
+    if (!playing()) return;
+    const pt = document.querySelector('#papers table'); if (!pa0() && pt && pt.getBoundingClientRect().right > box('papers').right + 1) note(tag + ': papers too wide', 1);
+    const st = box('status'), last = [...document.querySelectorAll('#info > :not([hidden])')].at(-1).getBoundingClientRect(), pa = document.getElementById('papers');
+    if (last.bottom > st.top + 1) note(tag + ': notes over status', last.bottom - st.top);
+    if (box('canvas').bottom > (pa.hidden ? st.top : box('papers').top) + 1) note(tag + ': picture overlaps', 1);
+    if (box('canvas').width < 330) note(tag + ': picture small', box('canvas').width);
+  };
+  for (let g = 0; g < games; g++) {
+    (btn('New game') || btn('Play again')).click(); check(); btn(level).click();
+    for (let n = 0; n < 3000; n++) {
+      if (playing()) {
+        btn('Look closely').click(); await new Promise(r => requestAnimationFrame(r)); check();
+        if (n % 9 === 0) { btn('Compare types').click(); check(); for (let i = 0; i < 6; i++) { btn('Next: ').click(); check(); } btn('Back').click(); if (!playing()) note('Compare did not return to the gate', 1); }
+        const r = JSON.parse(localStorage.getItem('swamp-gate-run')), e = GateRules.tonight(r);
+        const good = e.role === 'friend' || !GateRules.brokenBy(e, GateRules.decreesOf(r)).length;
+        btn((Math.random() < .88 ? good : !good) ? 'Let through' : 'Turn away').click();
+      } else {
+        check();
+        const r = JSON.parse(localStorage.getItem('swamp-gate-run') || 'null'), title = document.getElementById('screen-title').textContent;
+        if (!r || r.phase === 'end') { while (btn('Next')) { btn('Next').click(); check(); } if (r && r.tilly) { if (btn('Your rating')) { btn('Your rating').click(); check(); } else note(tag0() + ': no rating', 1); } ended++; break; }
+        if (!document.getElementById('evidence').hidden) { btn('Look closely').click(); check(); }
+        const own = [...document.querySelectorAll('.btn')].filter(b => !/^(Read this|Menu|Look closely)/.test(b.textContent)), any = own[Math.floor(Math.random() * own.length)];
+        if (title === 'Choose a plan' || !document.getElementById('evidence').hidden) { seen[title === 'Choose a plan' ? 'plan' : 'question'] = 1; any.click(); }
+        else if (title === 'The king makes an offer') { seen.offer = 1; any.click(); }
+        else (btn('Next') || btn('On to night') || btn('Open the gate') || btn('Try this night')).click();
+      }
+    }
+  }
+  btn('Main menu').click(); check();
+  for (const m of ['Settings', 'Credits', 'How to play']) { btn(m).click(); check(); if (m[0] === 'H') for (let i = 0; i < 9; i++) { btn('Next page').click(); check(); } btn('Back').click(); }
+  return { issues, ended, screens, seen: Object.keys(seen).length };
+})();
+const night = (page, level, n, extra = {}) => page.evaluate(({ level, n, extra }) => {
+  const r = GateRules.newRun(level, 4); while (r.night < n) GateRules.nextNight(r);
+  if (n === 7) GateRules.choosePlan(r, 'run');
+  Object.assign(r, { phase: 'play' }, extra); localStorage.setItem('swamp-gate-run', JSON.stringify(r));
+}, { level, n, extra });
+
+// Clicks the first button starting with each label in turn.
+const press = async (page, ...labels) => { for (const l of labels) { const hit = await page.evaluate(l => { const b = [...document.querySelectorAll('.btn')].find(b => b.textContent.startsWith(l)); if (b) b.click(); return !!b; }, l); if (!hit) throw new Error('no button "' + l + '" on ' + await page.textContent('h1')); } };
+// A careful game stopped at the first moment 'until' (a function body using r) is true.
+const playTo = async (page, level, until) => { await page.evaluate(({ level, until }) => {
+  const R = GateRules, r = R.newRun(level, 11), stop = new Function('r', 'R', 'return ' + until);
+  for (let i = 0; i < 2000 && !stop(r, R); i++) {
+    if (r.phase === 'plan') R.choosePlan(r, R.plansFor(r)[0]); else if (r.phase === 'intro') r.phase = 'play';
+    else if (r.phase === 'play') { const e = R.tonight(r); R.decide(r, e.role === 'friend' ? R.seatsLeft(r) > 0 : !R.brokenBy(e, R.decreesOf(r)).length); }
+    else if (r.phase === 'questions') R.answer(r, R.question(r).answers.findIndex(a => a.ok)); else if (r.phase === 'offer') R.reply(r, null); else R.nextNight(r);
+  }
+  localStorage.setItem('swamp-gate-run', JSON.stringify(r));
+}, { level, until }); await page.reload(); await page.evaluate(() => document.fonts.ready); await press(page, 'Continue'); };
+
+(async () => {
+  const server = spawn(process.execPath, [path.join(__dirname, 'serve.cjs'), PORT], { stdio: ['ignore', 'pipe', 'inherit'] });
+  await new Promise(r => server.stdout.once('data', r));
+  const browser = await chromium.launch(), jobs = [];
+  const job = (name, fn) => jobs.push(fn().then(() => console.log('done  ' + name), e => failures.push(name + ': ' + e.message.split('\n')[0])));
+  try {
+    for (const size of [[1280, 720], [1366, 768], [1024, 768]]) for (const text of ['standard', 'large']) job(`games ${size} ${text}`, async () => {
+      const page = await open(browser, size, { 'swamp-gate-display': JSON.stringify({ text, contrast: null }) });
+      for (const level of ['Gentle', 'Standard', 'Tricky']) {
+        const r = await page.evaluate(playGames, { level, games: 3 });
+        ok(r.ended === 3, `${size} ${text} ${level}: ${r.ended} of 3 games ended`);
+        ok(r.seen === 3, `${size} ${text} ${level}: only ${r.seen} of plan, question and offer were seen`);
+        for (const k in r.issues) failures.push(`${size} ${text} ${level} ${k} (${r.issues[k]})`);
+      }
+    });
+    job('two switches', async () => {
+      const page = await open(browser, [1280, 720], { moving: 1 }), hi = () => page.textContent('#scan-status'), title = () => page.textContent('h1');
+      const tap = async (k, n = 1) => { while (n--) { await page.keyboard.press(k, { delay: 20 }); await page.waitForTimeout(80); } };
+      await tap('Enter'); ok(await title() === 'The Swamp Gate', 'Enter on the blank stop did something');
+      await tap('Space'); ok(await hi() === 'New game', 'first stop is ' + await hi()); await tap('Enter');
+      await tap('Space', 2); await tap('Enter');
+      ok(await title() === 'You are hired', 'the story does not open the game: ' + await title());
+      await tap('Space'); await tap('Enter'); ok(await title() === 'Your sister', 'second scene is ' + await title());
+      await tap('Space', 3); ok(await hi() === 'Skip the story', 'third stop is ' + await hi()); await tap('Enter'); ok(await title() === 'Who wants a seat', 'skip went to ' + await title());
+      await page.reload(); await tap('Space'); await tap('Enter'); ok(await title() === 'You are hired', 'leaving during the opening lost the story');
+      await tap('Space', 3); await tap('Enter'); await tap('Space'); await tap('Enter');
+      ok(/^New tonight: What is on its head/.test(await title()), 'no lesson before night one: ' + await title());
+      await tap('Space'); await tap('Enter'); ok(/Kinds of hat/.test(await title()), 'second lesson is ' + await title());
+      await tap('Space'); await tap('Enter'); ok(/^Night 1/.test(await title()), 'level did not start: ' + await title());
+      await tap('Space'); await tap('Enter'); ok(/^Toad 1/.test(await title()), 'gate did not open');
+      await tap('Space', 3); await tap('Enter'); ok(/toad|robot|skeleton/i.test(await page.textContent('#status')), 'Look closely said nothing');
+      ok(await hi() === 'Look closely', 'highlight moved after Look closely');
+      await tap('Space', 5); ok(await hi() === 'Let through', 'loop gave ' + await hi()); await tap('Enter'); ok(/^Toad 2/.test(await title()), 'choice was not taken');
+      ok(await hi() === 'Space to scan', 'next toad did not open at the blank stop');
+      await page.reload(); await tap('Space'); ok(/^Continue/.test(await hi()), 'no saved game after reload'); await tap('Enter'); ok(/^Toad 2/.test(await title()), 'save did not resume');
+    });
+    job('one switch in the hub', async () => {
+      const page = await open(browser, [1280, 720], {}); await night(page, 'standard', 6);
+      await page.goto(URL + 'tools/hub-fixture.html'); const f = page.frame({ url: /index\.html/ }); await page.waitForTimeout(500);
+      await f.click('h1'); const hi = () => f.textContent('#scan-status'), tap = async k => { await page.keyboard.press(k, { delay: 20 }); await page.waitForTimeout(100); };
+      ok(await f.evaluate(() => document.documentElement.classList.contains('hc')), 'hub high contrast was ignored');
+      ok(/Parked/.test(await hi()), 'did not open parked: ' + await hi());
+      await tap('Enter'); ok(/^Continue/.test(await hi()), 'unpark gave ' + await hi()); await tap('Enter'); await tap('Enter'); ok(await hi() === 'Let through', 'gate starts on ' + await hi());
+      await page.waitForTimeout(3100); ok(await hi() === 'Turn away', 'auto scan gave ' + await hi());
+      await tap('Space'); await page.waitForTimeout(3300); ok(await hi() === 'Turn away', 'the brake did not hold'); await tap('Space'); await page.waitForTimeout(3100); ok(await hi() === 'Look closely', 'the brake did not release');
+      if (shots) await page.screenshot({ path: path.join(shots, 'hub-hc.png') });
+      await f.click('.btn:has-text("Menu")'); await f.click('.btn:has-text("Exit game")'); await page.waitForFunction(() => /asked to close/.test(document.getElementById('log').textContent), null, { timeout: 5000 }).catch(() => failures.push('Exit did not reach the hub'));
+    });
+    job('axe', async () => {
+      for (const contrast of [false, true]) {
+        const page = await open(browser, [1280, 720], { 'swamp-gate-display': JSON.stringify({ text: null, contrast }) }); await page.addScriptTag({ path: axe });
+        const scan = async where => { const v = await page.evaluate(() => axe.run().then(r => r.violations.map(x => x.id + ' ' + x.nodes[0].target))); for (const x of v) failures.push(`axe ${where} contrast ${contrast}: ${x}`); };
+        await scan('menu'); if (shots) await page.screenshot({ path: path.join(shots, 'menu' + contrast + '.png') }); await page.click('.btn:has-text("New game")'); await scan('level'); await press(page, 'Gentle'); await scan('story'); await press(page, 'Skip'); await scan('boat'); await press(page, 'Next'); await scan('lesson'); await press(page, 'Next: '); await scan('hats'); await press(page, 'On to night'); await scan('night'); await page.click('.btn:has-text("Open the gate")'); await page.click('.btn:has-text("Look closely")'); await scan('gate');
+        await page.click('.btn:has-text("Menu")'); await page.click('.btn:has-text("Settings")'); await scan('settings'); if (shots) await page.screenshot({ path: path.join(shots, 'settings' + contrast + '.png') });
+        await page.click('.btn:has-text("Back")'); await page.click('.btn:has-text("Main menu")'); await page.click('.btn:has-text("Credits")'); await scan('credits'); if (shots && !contrast) await page.screenshot({ path: path.join(shots, 'credits.png') });
+      }
+    });
+    job('resize', async () => {
+      const page = await open(browser, [1280, 720], {}), w = () => page.evaluate(() => document.getElementById('canvas').offsetWidth), before = await w();
+      await page.setViewportSize({ width: 800, height: 600 }); await page.waitForTimeout(200); await page.setViewportSize({ width: 1280, height: 720 }); await page.waitForTimeout(200);
+      ok(await w() === before, 'picture did not grow back after a resize');
+    });
+    job('papers', async () => {
+      const page = await open(browser, [1280, 720], {}); await night(page, 'standard', 1); await page.reload(); await page.click('.btn:has-text("Continue")');
+      while (await page.evaluate(() => document.body.classList.contains('playing'))) await page.evaluate(() => { const r = JSON.parse(localStorage.getItem('swamp-gate-run')), e = GateRules.tonight(r), good = e.role === 'friend' || !GateRules.brokenBy(e, GateRules.decreesOf(r)).length; [...document.querySelectorAll('.btn')].find(b => b.textContent === (good ? 'Let through' : 'Turn away')).click(); });
+      await press(page, 'Next night', 'Skip', 'Next'); ok(/check papers/.test(await page.textContent('h1')), 'night two does not teach papers');
+      if (shots) await page.screenshot({ path: path.join(shots, 'lesson-papers.png') });
+      await press(page, 'On to night 2', 'Open the gate');
+      await page.evaluate(() => { const r = JSON.parse(localStorage.getItem('swamp-gate-run')); r.index = r.queue.findIndex(e => GateRules.mismatches(GateRules.toadOf(e), e.papers).length); localStorage.setItem('swamp-gate-run', JSON.stringify(r)); });
+      await page.reload(); await page.click('.btn:has-text("Continue")'); await page.click('.btn:has-text("Look closely")');
+      const rows = await page.$$eval('#papers tr', t => t.map(r => r.textContent)); ok(rows.length === 3 && rows[1].replace('Papers say', '') !== rows[2].replace('You see', ''), 'papers and toad are not compared: ' + rows);
+      if (shots) await page.screenshot({ path: path.join(shots, 'papers-gate.png') });
+      await page.click('.btn:has-text("Let through")'); ok(/The papers said .*, but you could see /.test(await page.textContent('#status')), 'mistake not explained: ' + await page.textContent('#status'));
+      await night(page, 'standard', 7, { index: 1 }); await page.reload(); await page.click('.btn:has-text("Continue")'); await page.click('.btn:has-text("Look closely")');
+      const tips = await page.evaluate(() => { const r = JSON.parse(localStorage.getItem('swamp-gate-run')); return [GateRules.friendsTonight(r).filter(f => GateRules.toadOf(f).kind === 'toad' && !GateRules.toadOf(f).hood).length, document.querySelectorAll('#tip .swatch').length]; }); ok(tips[0] === tips[1], 'swatches: ' + tips);
+      if (shots) await page.screenshot({ path: path.join(shots, 'night7.png') });
+      await night(page, 'standard', 6); await page.reload(); await page.click('.btn:has-text("Continue")'); await page.click('.btn:has-text("Compare types")');
+      for (const n of ['head', 'hats', 'glasses', 'flies', 'kinds']) { if (shots) await page.screenshot({ path: path.join(shots, 'cmp-' + n + '.png') }); await page.click('.btn:has-text("Next: ")'); }
+    });
+    job('story', async () => {
+      for (const [size, text] of [[[1280, 720], 'standard'], [[1024, 768], 'large']]) {
+        const page = await open(browser, size, { 'swamp-gate-display': JSON.stringify({ text, contrast: null }) }), title = () => page.textContent('h1');
+        const shot = n => shots && page.screenshot({ path: path.join(shots, `${text}-${n}.png`) });
+        await playTo(page, 'standard', "r.night === 4 && r.phase === 'intro'"); ok(/letter/.test(await title()), 'night four opens on ' + await title()); await shot('letter');
+        await press(page, 'Skip'); await shot('boat'); await press(page, 'Next'); while (/^New tonight/.test(await title())) await press(page, await page.textContent('.btn')); await shot('night'); ok(await page.evaluate(() => { const a = document.getElementById('choices').getBoundingClientRect(), b = document.getElementById('bar').getBoundingClientRect(); return Math.abs(a.right - b.right) < 3; }), 'night page is not full width'); await playTo(page, 'standard', "r.night === 4 && r.phase === 'intro'"); await press(page, 'Skip'); await press(page, 'Menu', 'Resume'); ok(await title() === 'Who wants a seat', 'the menu lost the page: ' + await title());
+        await playTo(page, 'standard', "r.phase === 'questions'"); ok(/Henchman has a question/.test(await title()), 'question opens on ' + await title()); await press(page, 'Look closely'); await shot('question');
+        for (const right of [true, false]) {
+          await playTo(page, 'standard', "r.phase === 'questions'");
+          const words = await page.evaluate(right => GateRules.question(JSON.parse(localStorage.getItem('swamp-gate-run'))).answers.find(a => a.ok === right).text, right);
+          await press(page, words); ok(await title() === (right ? 'He believes you' : 'He does not believe you'), `answer (${right}) gave ` + await title());
+        }
+        await shot('answered');
+        await playTo(page, 'gentle', "r.phase === 'offer'"); ok(/offer/.test(await title()), 'offer opens on ' + await title()); await shot('offer');
+        await playTo(page, 'gentle', "r.phase === 'plan'"); await press(page, 'Skip'); ok(await title() === 'Choose a plan', 'plan opens on ' + await title()); await shot('plan'); ok(await page.evaluate(() => document.querySelector('#portrait img').src.endsWith('hero.png')), 'wrong portrait on the plan');
+        await playTo(page, 'gentle', "r.phase === 'night-over' && r.night === 6"); await shot('nightover');
+        await playTo(page, 'gentle', "r.phase === 'end'"); ok(await title() === 'Out of the tower', 'the ending opens on ' + await title()); await press(page, 'Next', 'Next'); await shot('shore'); while (await page.evaluate(() => document.querySelector('.btn').textContent === 'Next')) await press(page, 'Next'); await shot('ending'); await press(page, 'Whole ending'); ok(await title() === 'Out of the tower', 'the ending cannot be heard again'); await page.reload(); await press(page, 'Continue'); ok(await title() === 'Out of the tower', 'the ending is lost on reload'); await press(page, 'Skip', 'Your rating'); ok(await title() === 'Rating: 5 of 5 lanterns', 'a perfect game is rated ' + await title()); ok(/new ending!/.test(await page.textContent('#body')), 'reloading lost the new ending'); await shot('rating');
+        await press(page, 'Main menu'); ok(/Endings found: 1 of /.test(await page.textContent('#body')), 'the ending was not kept'); ok(/Gentle 5/.test(await page.textContent('#body')), 'the rating was not kept'); await shot('menu');
+      }
+    });
+    job('phone', async () => {
+      const page = await open(browser, [375, 812], {}); await night(page, 'tricky', 7); await page.reload(); await page.click('.btn:has-text("Continue")'); await page.waitForTimeout(200);
+      ok(await page.evaluate(() => document.getElementById('canvas').offsetWidth) >= 300, 'phone picture is small');
+      ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'phone scrolls sideways');
+      await page.click('.btn:has-text("Look closely")'); if (shots) await page.screenshot({ path: path.join(shots, 'phone.png'), fullPage: true });
+      await page.click('.btn:has-text("Compare types")'); ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'phone comparison scrolls sideways'); if (shots) await page.screenshot({ path: path.join(shots, 'phone-cmp.png'), fullPage: true });
+    });
+    await Promise.all(jobs);
+  } finally { await browser.close(); server.kill(); }
+  console.log(failures.length ? 'FAILED\n' + [...new Set(failures)].join('\n') : 'All browser checks passed');
+  process.exitCode = failures.length ? 1 : 0;
+})();

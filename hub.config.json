@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "swamp-gate",
+  "title": "The Swamp Gate",
+  "description": "King Gremplin has your sister. Guard his gate, smuggle toadz out under his nose, and choose who gets a seat in the boat.",
+  "version": "0.2",
+  "launchPath": "./",
+  "standalone": true,
+  "profileSaves": 1,
+  "hubs": { "switch": false, "benny": false }
+}
