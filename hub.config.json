@@ -8,5 +8,13 @@
   "image": "cover.webp",
   "standalone": true,
   "profileSaves": 1,
-  "hubs": { "switch": true, "benny": false }
+  "hubs": { "switch": true, "benny": false },
+  "achievements": [
+    {"id": "tilly-is-free", "title": "Tilly Is Free", "description": "Free Tilly and see how the story ends.", "progress": {"event": "ending-found", "target": 1}},
+    {"id": "five-lanterns", "title": "Five Lanterns", "description": "Finish a game with all five lanterns lit."},
+    {"id": "tricky-escape", "title": "Tricky Escape", "description": "Free Tilly on Tricky."},
+    {"id": "another-boat", "title": "Another Boat", "description": "Find six different endings.", "progress": {"event": "ending-found", "target": 6}},
+    {"id": "happy-ever-after", "title": "Happy Ever After", "description": "Give all 12 toadz a happy ending, over as many games as you like.", "progress": {"event": "happy-ending", "target": 12}},
+    {"id": "every-ending", "title": "Every Ending", "description": "Find every ending.", "progress": {"event": "ending-found", "target": 26}}
+  ]
 }
