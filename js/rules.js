@@ -42,13 +42,18 @@
   const LENGTH = [6, 7, 7, 8, 8, 8, 8];
   // ── The boat ──────────────────────────────────────────────
   // Who asks for a seat each night. A job helps with the rescue; 'kind' means they simply need to get out.
-  const ASKERS = [['pip'], ['fennel'], ['bramble', 'moss'], ['reed', 'dot', 'biscuit'], ['marsh', 'tansy'], ['pickle', 'sprout'], ['tilly']];
+  const ASKERS = [['pip'], ['fennel', 'bramble'], ['reed', 'moss'], ['dot', 'marsh', 'biscuit'], ['pickle', 'tansy'], ['sprout'], ['tilly']];
   const PEOPLE = {
     pip: { name: 'Pip', job: 'kind' }, fennel: { name: 'Fennel', job: 'singer' }, bramble: { name: 'Bramble', job: 'builder' }, moss: { name: 'Moss', job: 'kind' },
     reed: { name: 'Reed', job: 'locksmith' }, dot: { name: 'Dot', job: 'lookout' }, biscuit: { name: 'Biscuit', job: 'kind' }, marsh: { name: 'Marsh', job: 'forger' },
     tansy: { name: 'Tansy', job: 'kind' }, pickle: { name: 'Pickle', job: 'cook' }, sprout: { name: 'Sprout', job: 'kind' }, tilly: { name: 'Tilly', job: 'sister' },
   };
-  const SEATS = { gentle: [1, 1, 2, 2, 2, 2, 1], standard: [1, 1, 1, 1, 1, 1, 1], tricky: [1, 1, 1, 1, 1, 1, 1] };
+  // One boat, with this many seats for the whole story. They only go down, apart from the two a builder adds, once.
+  // There are always fewer than the eleven who ask. Tilly's place is not counted.
+  const SEATS = { gentle: 8, standard: 6, tricky: 5 };
+  // Choices away from the gate, with no right answer: the night each is made, and what it costs.
+  const DEEDS = { warn: { night: 3, suspicion: 1 }, nettle: { night: 5, seat: 1 }, tell: { night: 6, suspicion: 1 } };
+  const BUILT = 2;
   const RETURN_AFTER = 2, CROWD = 3;
   // Questions from the Henchman at the end of each night.
   const QUESTIONS = { gentle: [0, 0, 1, 0, 1, 0, 0], standard: [0, 0, 1, 0, 1, 2, 0], tricky: [0, 0, 1, 1, 1, 2, 0] };
@@ -159,8 +164,8 @@
     const add = (t, role, extra) => { const e = { toad: t.id, role, ...extra }; if (papers) e.papers = papersFor(t, fields); out.push(e); return e; };
 
     // Those asking for a seat first: the others are then chosen so that no one else fits a tip.
-    const back = missed.find(m => m.due === night);
-    if (back) { tips.push(back.tip); add(byId.get(back.toad), 'friend', { who: back.who, tip: back.tip, again: true }); }
+    const returning = missed.filter(m => m.due === night);
+    for (const back of returning) { tips.push(back.tip); add(byId.get(back.toad), 'friend', { who: back.who, tip: back.tip, again: true }); }
     for (const who of ASKERS[night - 1]) {
       const t = take(x => breaks(x).length && FEATURES.some(k => x[k]) && !out.some(e => tipFits(x, byId.get(e.toad))));
       const tip = tipFor(t, rnd);
@@ -171,7 +176,7 @@
       if (t) add(t, 'spy');
     }
     // Then ordinary toadz: just under half break a decree, and each decree is used if there is room.
-    const left = LENGTH[night - 1] + (back ? 1 : 0) - out.length;
+    const left = LENGTH[night - 1] + Math.ceil(returning.length / 2) - out.length;
     const bad = Math.max(1, Math.round(left * .45)), order = (papers ? ['papers'] : []).concat(shuffle(visible, rnd)); // false papers every night they are checked
     for (let i = 0; i < left; i++) {
       if (i < bad) {
@@ -197,7 +202,7 @@
   // run.phase: 'plan' (last night only) | 'intro' | 'play' | 'questions' | 'offer' | 'night-over' | 'caught' | 'end'
   // crew: who is safe, as {who, toad}. missed: who was left behind, with the night they try again.
   function newRun(level, seed) {
-    const run = { v: 3, level, seed: seed >>> 0, night: 0, index: 0, suspicion: 0, streak: 0, crew: [], missed: [], used: [], queue: [], log: [], asked: [], named: null, plan: null, tilly: false, left: 0, phase: 'intro', start: null, right: 0, slips: 0, doubted: 0, wasted: 0 };
+    const run = { v: 4, level, seed: seed >>> 0, night: 0, index: 0, suspicion: 0, streak: 0, crew: [], missed: [], used: [], queue: [], log: [], asked: [], named: null, plan: null, tilly: false, left: 0, phase: 'intro', start: null, right: 0, slips: 0, doubted: 0, wasted: 0, deeds: {} };
     nextNight(run);
     return run;
   }
@@ -211,17 +216,29 @@
     run.night++; run.plan = null;
     // The singer's songs settle the guards a little before each night.
     if (has(run, 'singer') && run.suspicion > 0) run.suspicion--;
-    // Seats are fixed at dusk: a builder saved tonight helps from tomorrow.
-    run.seats = SEATS[run.level][run.night - 1] + (has(run, 'builder') && run.night < NIGHTS ? 1 : 0);
+    // A builder saved tonight adds seats from tomorrow. On the last night, the only seat that matters is Tilly's.
+    const built = has(run, 'builder') && !run.built && run.night < NIGHTS;
+    if (built) run.built = true;
+    run.seats = run.night === NIGHTS ? 1 : (run.night === 1 ? SEATS[run.level] : seatsLeft(run)) + (built ? BUILT : 0);
     run.forged = has(run, 'forger');
     Object.assign(run, { index: 0, streak: 0, right: 0, left: 0, log: [], asked: [], queue: [] });
     if (run.night === NIGHTS) run.phase = 'plan'; else { fill(run); run.phase = 'intro'; }
     run.start = JSON.stringify({ suspicion: Math.min(run.suspicion, run.night === NIGHTS ? 1 : 2), crew: run.crew, missed: run.missed });
   }
   // Caught: the same night again, as it began, with less suspicion. The last night goes back to the plan.
+  // Each try starts one suspicion lower, so that no night, and no plan, can ever be a dead end.
   function retryNight(run) {
-    Object.assign(run, JSON.parse(run.start), { index: 0, streak: 0, right: 0, left: 0, log: [], asked: [], tilly: false, phase: 'intro' });
+    const dusk = JSON.parse(run.start);
+    dusk.suspicion = Math.max(0, dusk.suspicion - 1);
+    Object.assign(run, dusk, { start: JSON.stringify(dusk) }, { index: 0, streak: 0, right: 0, left: 0, log: [], asked: [], tilly: false, phase: 'intro' });
     if (run.night === NIGHTS) { const now = new Set(run.queue.map(e => e.toad)); run.used = run.used.filter(id => !now.has(id)); run.queue = []; run.plan = null; run.phase = 'plan'; }
+  }
+  const pendingDeed = run => Object.keys(DEEDS).find(d => run.phase === 'intro' && DEEDS[d].night === run.night && !(run.deeds && run.deeds[d]) && !(DEEDS[d].seat && seatsLeft(run) < 1)) || null;
+  function doDeed(run, id, yes) {
+    if (pendingDeed(run) !== id) return false;
+    run.deeds = { ...run.deeds, [id]: yes ? 'yes' : 'no' };
+    if (yes) { run.suspicion = Math.min(MAX_SUSPICION - 1, run.suspicion + (DEEDS[id].suspicion || 0)); run.seats -= DEEDS[id].seat || 0; }
+    return true;
   }
   const plansFor = run => Object.keys(PLANS).filter(p => { const n = PLANS[p].needs; return !n || (n === 'crowd' ? kindness(run) >= CROWD : has(run, n)); });
   function choosePlan(run, plan) {
@@ -247,10 +264,11 @@
     let kind, text, passed = letIn;
     const why = () => DECREES[broken[0]].why(t, e);
     const rule = () => 'The rule: ' + DECREES[broken[0]].text;
+    const kept = !letIn && seatsLeft(run) > 0 && run.night < NIGHTS - 1 ? ' You keep the seat.' : '';
     const leave = () => {
       run.missed = run.missed.filter(m => m.who !== e.who);
-      if (!e.again && run.night + RETURN_AFTER < NIGHTS) { run.missed.push({ who: e.who, toad: e.toad, tip: e.tip, due: run.night + RETURN_AFTER }); return ' They may try again in two nights.'; }
-      run.missed.push({ who: e.who, toad: e.toad, tip: e.tip, due: 0 }); return ' They will not get another chance.';
+      if (!e.again && run.night + RETURN_AFTER < NIGHTS) { run.missed.push({ who: e.who, toad: e.toad, tip: e.tip, due: run.night + RETURN_AFTER }); return kept + ' They may try again in two nights.'; }
+      run.missed.push({ who: e.who, toad: e.toad, tip: e.tip, due: 0 }); return kept + ' They will not get another chance.';
     };
     if (e.role === 'friend' && letIn && seatsLeft(run) > 0) {
       kind = 'saved'; run.left++;
@@ -289,7 +307,8 @@
     return { kind, text, change, toad: t, letIn: passed };
   }
   function afterGate(run) {
-    if (!run.asked.length && run.night < NIGHTS && run.phase === 'play') run.wasted = (run.wasted || 0) + Math.max(0, Math.min(run.seats, friendsTonight(run).length) - run.left);
+    // Seats still empty when nobody else will ask, and somebody was turned away.
+    if (run.night === NIGHTS - 1 && !run.asked.length && run.phase === 'play') run.wasted = run.missed.length ? seatsLeft(run) : 0;
     if (run.night >= NIGHTS) run.phase = 'end';
     else if (run.asked.length < QUESTIONS[run.level][run.night - 1]) run.phase = 'questions';
     else run.phase = run.night === OFFER_NIGHT && run.crew.length && !run.named ? 'offer' : 'night-over';
@@ -345,7 +364,7 @@
     if (run.phase !== 'offer') return false;
     if (who) {
       const c = run.crew.find(x => x.who === who); if (!c) return false;
-      run.crew = run.crew.filter(x => x.who !== who); run.named = who; run.suspicion = 0;
+      run.crew = run.crew.filter(x => x.who !== who); run.named = who; run.suspicion = 0; run.seats++;
     } else { run.named = 'nobody'; run.suspicion = Math.min(MAX_SUSPICION - 1, run.suspicion + 1); }
     run.phase = 'night-over';
     return true;
@@ -360,16 +379,16 @@
 
   function validRun(r) {
     const person = c => !!c && !!PEOPLE[c.who] && byId.has(c.toad);
-    return !!r && r.v === 3 && LEVELS.includes(r.level) && Number.isInteger(r.night) && r.night >= 1 && r.night <= NIGHTS &&
+    return !!r && r.v === 4 && LEVELS.includes(r.level) && Number.isInteger(r.night) && r.night >= 1 && r.night <= NIGHTS &&
       Array.isArray(r.queue) && (r.phase === 'plan' ? r.night === NIGHTS : r.queue.length > 0) && r.queue.every(e => byId.has(e.toad) && (!e.who || !!PEOPLE[e.who])) &&
       Number.isInteger(r.index) && r.index >= 0 && r.index <= r.queue.length && (r.phase !== 'play' || r.index < r.queue.length) &&
       Number.isInteger(r.suspicion) && r.suspicion >= 0 && r.suspicion <= MAX_SUSPICION && Number.isInteger(r.seats) &&
       Array.isArray(r.crew) && r.crew.every(person) && Array.isArray(r.missed) && r.missed.every(person) && Array.isArray(r.used) && Array.isArray(r.asked) &&
       Array.isArray(r.log) && r.log.every(l => Number.isInteger(l.i) && l.i >= 0 && l.i < r.queue.length) && (r.phase !== 'questions' || r.log.length > r.asked.length) &&
-      (r.plan === null || !!PLANS[r.plan]) && (r.night < NIGHTS || r.phase === 'plan' || !!r.plan) && (!r.named || r.named === 'nobody' || !!PEOPLE[r.named]) &&
+      (r.plan === null || !!PLANS[r.plan]) && (r.night < NIGHTS || r.phase === 'plan' || !!r.plan) && (!r.deeds || Object.keys(r.deeds).every(d => DEEDS[d] && ['yes', 'no'].includes(r.deeds[d]))) && (!r.named || r.named === 'nobody' || !!PEOPLE[r.named]) &&
       ['plan', 'intro', 'play', 'questions', 'offer', 'night-over', 'caught', 'end'].includes(r.phase) && typeof r.start === 'string';
   }
 
-  return { NIGHTS, MAX_SUSPICION, LEVELS, DECREES, PLAN, SPIES, SEATS, ASKERS, PEOPLE, PLANS, QUESTIONS, CROWD, has, kindness, plansFor, choosePlan, tillyCost, planSpies, seatsLeft, warned, question, answer, reply, FEATURES, byId, newRun, nextNight, retryNight, decide, validRun, rating,
+  return { NIGHTS, MAX_SUSPICION, LEVELS, DECREES, PLAN, SPIES, SEATS, ASKERS, PEOPLE, PLANS, QUESTIONS, CROWD, DEEDS, pendingDeed, doDeed, has, kindness, plansFor, choosePlan, tillyCost, planSpies, seatsLeft, warned, question, answer, reply, FEATURES, byId, newRun, nextNight, retryNight, decide, validRun, rating,
     decreesOf, tonight, friendsTonight, toadOf, brokenBy, describe, compare, papersWords, honest, headOf, fieldsFor, papersFor, PAGES, lessons, taught, known, tipMatches, tipParts, mismatches };
 });

@@ -86,8 +86,8 @@
   let current = null;
   // The little pictures on the buttons, in the order they sit in assets/ui/icons.png.
   const ICONS = ['point', 'in', 'out', 'look', 'compare', 'rules', 'menu', 'next', 'back', 'skip', 'read', 'boat', 'lamp', 'cog', 'help', 'heart', 'door', 'home', 'talk', 'again', 'leaf', 'hush'];
-  const ICON_FOR = { in: 'in', out: 'out', look: 'look', compare: 'compare', rules: 'rules', menu: 'menu', next: 'next', back: 'back', skip: 'skip', read: 'read', boat: 'boat', continue: 'lamp', new: 'boat', how: 'help', settings: 'cog', credits: 'heart',
-    exit: 'door', main: 'home', start: 'in', again: 'again', all: 'again', resume: 'next', none: 'hush', a0: 'talk', a1: 'talk', a2: 'talk', lock: 'in', letter: 'rules', song: 'talk', crowd: 'compare', run: 'skip',
+  const ICON_FOR = { in: 'in', out: 'out', look: 'look', compare: 'compare', rules: 'rules', menu: 'menu', next: 'next', back: 'back', skip: 'skip', read: 'read', boat: 'boat', continue: 'lamp', new: 'boat', how: 'help', settings: 'cog', credits: 'leaf',
+    exit: 'door', main: 'home', start: 'in', again: 'again', all: 'again', happy: 'heart', yes: 'talk', no: 'hush', lastpage: 'lamp', resume: 'next', none: 'hush', a0: 'talk', a1: 'talk', a2: 'talk', lock: 'in', letter: 'rules', song: 'talk', crowd: 'compare', run: 'skip',
     auto: 'again', speed: 'skip', tts: 'read', voice: 'talk', describe: 'look', marks: 'rules', contrast: 'lamp', text: 'help' };
   function icon(id) { const i = el('span', undefined, 'ico'); i.setAttribute('aria-hidden', 'true'); i.style.setProperty('--i', ICONS.indexOf(ICON_FOR[id] || 'leaf')); return i; }
   const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -139,7 +139,7 @@
     const ol = el('ol'), broken = e ? R.brokenBy(e, R.decreesOf(run)) : [];
     for (const d of R.decreesOf(run)) { const li = el('li', R.DECREES[d].text); if (e && looked && marksOn()) li.append(el('b', broken.includes(d) ? '✗ Broken' : '✓ OK')); ol.append(li); }
     $('decrees').hidden = false; $('decrees').replaceChildren(el('h2', 'The king\'s rules'), ol);
-    const friends = R.friendsTonight(run), ul = el('ul'), last = run.night === R.NIGHTS;
+    const asking = R.friendsTonight(run), waiting = asking.filter(f => run.queue.indexOf(f) >= run.index), friends = asking.length > 3 ? waiting : asking, ul = el('ul'), last = run.night === R.NIGHTS;
     for (const f of friends) {
       const li = el('li', (last ? 'Tilly' : R.PEOPLE[f.who].name + ' (' + S.PEOPLE[f.who].job + ')') + ': ' + f.tip.text + doneWords(f)), t = R.byId.get(f.toad), sw = t.kind === 'toad' && !t.hood ? swatch(t) : null;  // a hood hides the toad's own colour
       if (sw) li.append(' ', sw);
@@ -157,7 +157,7 @@
       $('papers').hidden = false; $('papers').replaceChildren(table);
     }
   }
-  const seatWords = n => (n ? ['', 'one', 'two', 'three'][n] : 'no') + (n === 1 ? ' seat' : ' seats');
+  const seatWords = n => (['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][n] || n) + (n === 1 ? ' seat' : ' seats');
   function doneWords(f) {
     const i = run.queue.indexOf(f);
     if (i >= run.index) return '';
@@ -262,6 +262,7 @@
     choices.push(
       { id: 'new', label: 'New game', act: showLevel },
       { id: 'how', label: 'How to play', act: () => showHowTo(0, () => showMain('how')) },
+      ...(happyCount() ? [{ id: 'happy', label: 'Happy endings: ' + happyCount() + ' of 12', act: () => showHappy(() => showMain('happy')) }] : []),
       { id: 'settings', label: 'Settings', act: () => showSettings(() => showMain('settings')) },
       { id: 'credits', label: 'Credits', act: showCredits },
       { id: 'exit', label: 'Exit game', act: exitGame });
@@ -276,7 +277,7 @@
     const go = level => () => { run = R.newRun(level, Math.floor(Math.random() * 2 ** 32)); saveRun(); backTo = null; startNight(); };
     show({
       title: 'Choose a level', say: 'Choose a level.',
-      paragraphs: ['Gentle: more seats in the boat. One or two rules, and Look closely marks what is wrong.', 'Standard: seats are short, so you must choose. More rules, and a few spies.', 'Tricky: more rules at once, more spies and more questions.', 'The story is the same on every level, and there are no time limits.']
+      paragraphs: ['Gentle: eight seats in the boat. One or two rules, and Look closely marks what is wrong.', 'Standard: six seats. More rules, and a few spies.', 'Tricky: five seats. More rules at once, more spies and more questions.', 'The story is the same on every level, and there are no time limits.']
         .concat(run && !(run.phase === 'end' && run.tilly) ? [{ text: 'A new game replaces your saved game.', className: 'note' }] : []),
       choices: [...R.LEVELS.map(l => ({ id: l, label: LEVEL_NAMES[l], act: go(l) })), { id: 'back', label: 'Back', act: () => showMain('new') }],
     });
@@ -300,14 +301,43 @@
 
   // ── Nights ────────────────────────────────────────────────
   // The start of a night: story, then the plan (last night), who wants a seat, what is new, and the rules.
-  function startNight() { tell(S.scenes(run, R), 0, run.phase === 'plan' ? showPlan : showBoat); }
+  function startNight() { tell(S.scenes(run, R), 0, run.phase === 'plan' ? showPlan : showDeed); }
+  // A choice with no right answer. What comes of it is shown the next night, and in the ending.
+  function showDeed() {
+    const id = R.pendingDeed(run); if (!id) { showBoat(); return; }
+    const d = S.DEEDS[id], cost = R.DEEDS[id].seat ? 'You have ' + seatWords(R.seatsLeft(run)) + '.' : 'Suspicion is ' + run.suspicion + ' of ' + R.MAX_SUSPICION + '.';
+    const paras = d.paras.concat({ text: cost, className: 'note' }), read = d.title + '. ' + paras.map(p => p.text || p).join(' ');
+    const pick = yes => () => { const o = d[yes ? 'yes' : 'no']; R.doDeed(run, id, yes); saveRun(); tell([{ who: d.who, title: o.label, paras: [o.said] }], 0, showBoat); };
+    show({
+      title: d.title, portrait: d.who, paragraphs: paras, say: read,
+      choices: [{ id: 'yes', label: d.yes.label, act: pick(true) }, { id: 'no', label: d.no.label, act: pick(false) },
+        { id: 'read', label: 'Read this again', act: () => speakHeld(read) }, { id: 'menu', label: 'Menu', act: () => openMenu(showDeed) }],
+    });
+  }
+  // Use a seat tonight, or keep it? What is known about tomorrow.
+  function showKeep() {
+    const left = R.seatsLeft(run);
+    if (run.night > R.NIGHTS - 2 || !left) { showLessons(); return; }
+    const only = R.friendsTonight(run).length === 1 ? R.PEOPLE[R.friendsTonight(run)[0].who].name : null;
+    const paras = [run.night === 1 ? 'The boat has ' + seatWords(left) + '. Eleven toadz will ask for one before it leaves. Each time you fill a seat, there is one fewer for the others.'
+      : 'The boat has ' + seatWords(left) + ' left. Each one you fill tonight is one fewer for the others.', S.RUMOUR[run.night],
+      (only ? 'So do you give ' + only + ' a seat now, or keep it for somebody who may help in another way?' : 'So who goes tonight, and who do you keep a seat for?') + ' Anybody that you turn away may try once more, in two nights.'];
+    const read = 'Use a seat, or keep it? ' + paras.join(' ');
+    if (run.night === 1) { scene.night(1); scene.show(sprite(R.friendsTonight(run)[0].toad)); }
+    show({
+      title: 'Use a seat, or keep it?', portrait: run.night === 1 ? null : 'adventurer', paragraphs: paras, say: read,
+      choices: [{ id: 'next', label: 'I will decide at the gate', act: () => showLessons() }, { id: 'read', label: 'Read this again', act: () => speakHeld(read) }, { id: 'menu', label: 'Menu', act: () => openMenu(showKeep) }],
+    });
+  }
+  const everyone = [...R.byId.values()].filter((t, i) => i % 25 === 3).slice(0, 11).map(t => t.id);
   function tell(list, i, done) {
     if (i >= list.length) { done(); return; }
     const sc = list[i];
-    if (sc.pond) scene.pond(run.crew.map(c => sprite(c.toad)));
+    if (sc.pond) scene.pond((list === E.EVERYONE ? everyone : run.crew.map(c => c.toad)).map(sprite));
+    if (sc.toads) { scene.night(run.night); scene.show(sprite(sc.toads[0])); }
     const read = sc.title + '. ' + sc.paras.join(' ');
     show({
-      title: sc.title, portrait: sc.pond ? null : sc.who, paragraphs: sc.paras, say: read,
+      title: sc.title, portrait: sc.pond || sc.toads ? null : sc.who, paragraphs: sc.paras, say: read,
       choices: [
         { id: 'next', label: 'Next', act: () => tell(list, i + 1, done) },
         { id: 'read', label: 'Read this again', act: () => speakHeld(read) },
@@ -317,19 +347,21 @@
     });
   }
   // Who is asking for a seat, why, and how to know them at the gate.
-  function showBoat(then = showLessons) {
+  function showBoat(then = showKeep, part = 0) {
     const friends = R.friendsTonight(run), last = run.night === R.NIGHTS;
-    const seats = seatWords(run.seats), title = last ? 'Tilly\'s disguise' : 'Who wants a seat';
+    const title = last ? 'Tilly\'s disguise' : part ? 'Who else wants a seat' : 'Who wants a seat', first = run.night === 1;
     const paras = last ? ['Tonight Tilly will look like ' + friends[0].tip.text + '. ' + (R.planSpies(run.level, run.plan) ? 'Watch for spies: they will not fit this.' : 'There are no spies tonight.'), S.PLANS[run.plan].text, 'Letting her through will add ' + R.tillyCost(run) + ' to suspicion.']
-      : ['The boat has ' + seats + ' tonight.' + (friends.length > run.seats ? ' Not everyone can go.' : '')].concat(friends.map(f =>
-        R.PEOPLE[f.who].name + (f.again ? ' is back, and will not get another chance. ' : ': ' + S.PEOPLE[f.who].job + '. ') + S.PEOPLE[f.who].plea + ' Look for ' + f.tip.text + '.'));
+      : ['The boat has ' + seatWords(run.seats) + (first ? '.' : ' left.') + (!run.seats ? ' Nobody else can go.' : friends.length > run.seats ? ' Not everyone can go.' : '') + (run.night === R.NIGHTS - 1 && run.seats ? ' This is the last night to fill ' + (run.seats === 1 ? 'it.' : 'them.') : '')].slice(part ? 1 : 0).concat(friends.slice(part * 3, part * 3 + 3).map(f =>
+        R.PEOPLE[f.who].name + (f.again ? ' is back, and will not get another chance. ' : ': ' + S.PEOPLE[f.who].job + '. ') + S.PEOPLE[f.who].plea + ' Look for ' + f.tip.text + '.')).concat(first ? ['Giving somebody a seat breaks the king\'s rules, so it adds 1 to suspicion. Good work at the gate brings it down again.'] : []);
+    const more = friends.length > part * 3 + 3;
     const read = title + '. ' + paras.join(' ');
+    if (first) { scene.night(1); scene.show(sprite(friends[0].toad)); }   // nobody has met the Adventurer yet
     show({
-      title, portrait: 'adventurer', paragraphs: paras, say: read,
+      title, portrait: first ? null : 'adventurer', paragraphs: paras, say: read,
       choices: [
-        { id: 'next', label: then === showLessons ? 'Next' : 'Back', act: () => then() },
+        { id: 'next', label: more || then === showKeep ? 'Next' : 'Back', act: () => more ? showBoat(then, part + 1) : then() },
         { id: 'read', label: 'Read this again', act: () => speakHeld(read) },
-        { id: 'menu', label: 'Menu', act: () => openMenu(() => showBoat(then)) },
+        { id: 'menu', label: 'Menu', act: () => openMenu(() => showBoat(then, part)) },
       ],
     });
   }
@@ -378,28 +410,28 @@
     });
   }
 
-  const CLAIM = '“Psst. The Colonel sent me.”';
+  const claim = () => '“Psst. The boat?”' + (run.night < R.NIGHTS ? ' ' + seatWords(R.seatsLeft(run)).replace(/^./, c => c.toUpperCase()) + ' left.' : '');
   const warning = () => R.warned(run) ? ' Dot signals from the reeds: that one is a spy!' : '';
   function toadWords() {
     const e = R.tonight(run);
-    return 'Toad ' + (run.index + 1) + ' of ' + run.queue.length + '.' + (e.role ? ' They whisper: Psst. The Colonel sent me.' : '') + warning() + (help.describe ? ' ' + lookWords() : '');
+    return 'Toad ' + (run.index + 1) + ' of ' + run.queue.length + '.' + (e.role ? ' They whisper: ' + claim().replace(/[“”]/g, '') : '') + warning() + (help.describe ? ' ' + lookWords() : '');
   }
   function lookWords() {
     const e = R.tonight(run), broken = R.brokenBy(e, R.decreesOf(run));
     return R.describe(R.toadOf(e)) + (e.papers ? ' ' + R.papersWords(e.papers) + (marksOn() ? R.mismatches(R.toadOf(e), e.papers).length ? ' They do not match.' : ' They match.' : '') : '') +
       (marksOn() ? broken.length ? ' Rule broken: ' + broken.map(d => R.DECREES[d].text).join(' ') : ' No rules broken.' : '');
   }
-  const seenWords = () => { const e = R.tonight(run); return R.describe(R.toadOf(e)) + (e.role ? ' ' + CLAIM + warning() : ''); };
+  const seenWords = () => { const e = R.tonight(run); return R.describe(R.toadOf(e)) + (e.role ? ' ' + claim() + warning() : ''); };
   function showPlay({ say = null, keepId = null, redraw = false, keepLook = false, feedback = '', leaving = null } = {}) {
     if (!redraw && !keepLook) looked = help.describe;
     const e = R.tonight(run);
     scene.night(run.night); scene.show(sprite(e.toad), leaving);
-    const status = looked ? seenWords() : e.role ? CLAIM + warning() : '';
+    const status = looked ? seenWords() : e.role ? claim() + warning() : '';
     show({
       title: 'Toad ' + (run.index + 1) + ' of ' + run.queue.length, playing: true, night: true, redraw, keepId, say,
       status: [feedback, status].filter(Boolean).join(' '),
       choices: [
-        { id: 'in', label: 'Let through', act: () => decide(true) },
+        { id: 'in', label: e.role && run.night < R.NIGHTS && R.seatsLeft(run) ? 'Give a seat' : 'Let through', act: () => decide(true) },
         { id: 'out', label: 'Turn away', act: () => decide(false) },
         { id: 'look', label: 'Look closely', act: () => { looked = true; showPlay({ redraw: true, keepId: 'look' }); speakHeld(lookWords()); } },
         { id: 'compare', label: 'Compare types', act: () => showCompare(() => showPlay({ keepId: 'compare', keepLook: true })) },
@@ -445,7 +477,7 @@
   function showOffer() {
     const sc = S.offer(run), paras = takeResult().concat(sc.paras), read = sc.title + '. ' + paras.join(' ');
     const said = who => () => { R.reply(run, who); saveRun(); const p = who
-      ? ['You say it quietly. The king writes it down, and pats you on the head with a sticky hand.', R.PEOPLE[who].name + ' is no longer safe. Suspicion is now 0.']
+      ? ['You say it quietly. The king writes it down, and pats you on the head with a sticky hand.', 'Before dawn, the guards come through the reeds and take ' + R.PEOPLE[who].name + '. There is one more empty seat in the boat. Suspicion is now 0.']
       : ['You say nothing. The king chews his slime, and looks at you for a long time.', '“Have it your way,” he says. Suspicion is now ' + run.suspicion + ' of ' + R.MAX_SUSPICION + '.'];
       show({ title: who ? 'You gave him a name' : 'You said nothing', portrait: 'king', paragraphs: p, say: p.join(' '), choices: [{ id: 'next', label: 'Next', act: resume }, { id: 'menu', label: 'Menu', act: () => showPause() }] }); };
     show({
@@ -459,7 +491,7 @@
   const nameOf = c => R.PEOPLE[c.who].name;
   function showNightOver() {
     scene.pond(run.crew.map(c => sprite(c.toad)));
-    const paras = takeResult().concat(run.crew.length ? 'Safe across the water: ' + nameList(run.crew.map(nameOf)) + '.' : 'Nobody is safe across the water yet.');
+    const paras = takeResult().concat(S.parting(run), run.crew.length ? 'In the boat: ' + nameList(run.crew.map(nameOf)) + '. It has ' + seatWords(R.seatsLeft(run)) + ' left.' : 'Nobody is in the boat yet. It has ' + seatWords(R.seatsLeft(run)) + '.');
     const later = run.missed.filter(m => m.due > run.night);
     if (later.length) paras.push({ text: 'Left behind, and may try again: ' + nameList(later.map(nameOf)) + '.', className: 'note' });
     show({
@@ -468,7 +500,7 @@
     });
   }
   function showCaught() {
-    const paras = takeResult().concat('“That is enough for tonight,” says the Henchman, and shuts the gate himself.', run.night === R.NIGHTS ? 'You can try the last night again, with the same plan or a new one.' : 'You can try this night again. The toadz will come in the same order.');
+    const paras = takeResult().concat('“That is enough for tonight,” says the Henchman, and shuts the gate himself.', run.night === R.NIGHTS ? 'You can try the last night again, with the same plan or a new one.' : 'You can try this night again. The toadz will come in the same order.', JSON.parse(run.start).suspicion ? 'Suspicion will start 1 lower than last time.' : 'Turning somebody away keeps suspicion down.');
     show({
       title: 'The gate is shut', portrait: 'henchman', paragraphs: paras, say: paras.join(' '),
       choices: [{ id: 'again', label: 'Try this night again', act: retry }, { id: 'main', label: 'Save and go to main menu', act: () => showMain('continue') }],
@@ -480,11 +512,13 @@
   function finish() {
     if (!run.tilly) { showLast(S.TOWER_ENDING, takeResult(), null); return; }
     const crew = run.crew.map(c => c.who), mask = E.maskOf(crew);
-    const story = E.tell(crew, { plan: run.plan, named: run.named && run.named !== 'nobody' ? run.named : null, result: takeResult()[0] || '' });
+    const story = E.tell(crew, { plan: run.plan, deeds: run.deeds || {}, named: run.named && run.named !== 'nobody' ? run.named : null, doubted: run.doubted || 0, result: takeResult()[0] || '' });
     const add = (k, v) => { best[k] = Array.isArray(best[k]) ? best[k] : []; if (!best[k].includes(v)) best[k].push(v); };
     const lit = R.rating(run).filter(l => l.ok).length;
+    run.endTitle = story.title;
     if (run.isNew === undefined) run.isNew = !(best.fates || []).includes(story.id);
-    add('fates', story.id); add('crews', mask);
+    if (!run.nowHappy) run.nowHappy = story.happy.filter(w => !(best.happy || []).includes(w));
+    add('fates', story.id); add('crews', mask); for (const w of story.happy) add('happy', w);
     if (!best.ratings || typeof best.ratings !== 'object') best.ratings = {};
     best.ratings[run.level] = Math.max(best.ratings[run.level] || 0, lit);
     store.write('best', best); saveRun();
@@ -508,17 +542,34 @@
     const title = 'Rating: ' + lit + ' of 5 lanterns';
     const paras = [{ text: S.RANKS[lit] + ', on ' + LEVEL_NAMES[run.level] + '.', className: 'spaced' },
       { text: lines.map(l => (l.ok ? '✓ ' : '✗ ') + S.LANTERNS[l.id][l.ok ? 0 : 1]).join('\n'), className: 'lanterns' },
-      (run.isNew ? 'That was a new ending! ' : 'You have seen this ending before. ') + 'You have found ' + found + ' of ' + E.FATES.length + '.',
+      'Your ending: ' + run.endTitle + '. ' + (run.isNew ? 'That was a new ending! ' : 'You have seen it before. ') + 'You have found ' + found + ' of ' + E.FATES.length + '.',
       E.hint(best.fates, best.crews.length)];
     const read = title + '. ' + paras.map(p => p.text || p).join(' ').replace(/✓ /g, 'Lit: ').replace(/✗ /g, 'Not lit: ').replace(/\n/g, '. ').replace(/\.? You have found/, '. You have found');
     show({
       title, portrait: 'colonel', paragraphs: paras, say: read,
       choices: [
-        { id: 'new', label: 'New game', act: showLevel },
+        { id: 'happy', label: 'Happy endings: ' + happyCount() + ' of 12', act: () => showHappy(null) },
         { id: 'read', label: 'Read this again', act: () => speakHeld(read) },
         { id: 'all', label: 'Whole ending again', act: again },
         { id: 'main', label: 'Main menu', act: () => { endRun(); showMain(); } },
       ],
+    });
+  }
+  // Everybody can have a happy ending, but not all in one game. This is who has, and who is still waiting.
+  const ALL12 = E.ORDER.concat('tilly'), had = () => ALL12.filter(w => (best.happy || []).includes(w)), happyCount = () => had().length;
+  function showHappy(back) {
+    const yes = had(), no = ALL12.filter(w => !yes.includes(w)), name = w => R.PEOPLE[w].name, fresh = !back && run && run.nowHappy ? run.nowHappy : [];
+    const paras = [];
+    if (fresh.length) paras.push('New this time: ' + nameList(fresh.map(name)) + '.');
+    if (yes.length) paras.push({ text: '✓ Has had a happy ending: ' + nameList(yes.map(name)) + '.', className: 'spaced' });
+    if (no.length) paras.push('Still waiting: ' + nameList(no.map(name)) + '.', 'Give a toad a seat, or save a friend who may go back for them. Only two can be fetched in each story. Somebody who got away but is still hurting has to wait for another story.' + (no.includes('tilly') ? ' Tilly needs you to free her, and never to give the king a name.' : ''));
+    else paras.push('Everybody has had a happy ending. There is one last page to read.');
+    const title = 'Happy endings: ' + yes.length + ' of 12', read = title + '. ' + paras.map(p => p.text || p).join(' ').replace('✓ ', '');
+    const lastPage = { id: 'lastpage', label: 'The last page', act: () => tell(E.EVERYONE, 0, () => showHappy(back)) };
+    show({
+      title, portrait: no.length ? 'adventurer' : 'tilly', paragraphs: paras, say: read,
+      choices: (no.length ? [] : [lastPage]).concat(back ? [{ id: 'back', label: 'Back', act: back }] : [{ id: 'new', label: 'New game', act: showLevel }],
+        { id: 'read', label: 'Read this again', act: () => speakHeld(read) }, back ? [] : [{ id: 'main', label: 'Main menu', act: () => { endRun(); showMain(); } }]),
     });
   }
   const endRun = () => { if (run && run.tilly) { run = null; saveRun(); } };
@@ -583,12 +634,12 @@
   // ── How to play ───────────────────────────────────────────
   const HOW = [
     ['The gate', ['Toadz come to the gate one at a time. Look at the toad, then read the king\'s rules.', 'If the toad breaks a rule, turn it away. If not, let it through. Take as long as you like.']],
-    ['The boat', ['Some toadz whisper to you, because they need a seat in the boat. Your note says who they are, why they need it, and what they look like.', 'They break the king\'s rules, so letting one through adds 1 to suspicion. There are not enough seats for everyone, so you choose.']],
+    ['The boat', ['A boat is hidden in the reeds, just past the gate. It leaves on the seventh night, and it can only go once. Some toadz whisper to you, because they need a seat in it. Your note says who they are, why they need it, and what they look like.', 'They break the king\'s rules, so letting one through adds 1 to suspicion. The boat starts with eight seats on Gentle, six on Standard and five on Tricky. Eleven toadz will ask, so each seat you fill is one fewer for somebody later.']],
     ['Your crew', ['Some of the toadz you save have a job, such as a boat builder or a locksmith. They help on later nights, and with the rescue.', 'Others can offer nothing. Everyone you save, and everyone you do not, changes how the story ends.']],
     ['Suspicion', ['A mistake at the gate adds 1. At 5, the gate shuts and you try the night again.', 'Three right calls in a row take 1 away, or two on Gentle. So good work at the gate buys you room to help.']],
     ['The Henchman', ['Some nights he asks about a toad you let through. You get three answers, and he checks every fact in them.', 'Look at the toad and the gate log, and choose the answer that is true. A good answer can lower suspicion. A bad one raises it.']],
     ['Papers and spies', ['From night two, toadz carry papers. If the papers do not match the toad, turn it away. Look closely puts them side by side.', 'Spies whisper too, but they do not fit your note. Letting one in adds 2 to suspicion.']],
-    ['Endings and rating', ['Who is in the boat decides the ending, so every different boat tells a different story.', 'You are rated out of five lanterns: free Tilly, waste no seats, make three mistakes or fewer, give the Henchman true answers, and never give the king a name.']],
+    ['Endings and rating', ['Who is in the boat decides what happens to everybody. Nobody can save them all in one game, so play again until all 12 have had a happy ending.', 'You are also rated out of five lanterns: free Tilly, waste no seats, make three mistakes or fewer, give the Henchman true answers, and never give the king a name.']],
     ['Not sure?', ['Not sure what counts? Compare types shows real toadz side by side, with what is allowed tonight.', 'Look closely describes the toad in front of you, as often as you like. Neither one costs anything.']],
     ['Your switches', ['One switch: the highlight moves by itself. Press Enter to choose. Space pauses it, if the brake is on.', 'Two switches: Space moves the highlight and Enter chooses.']],
   ];

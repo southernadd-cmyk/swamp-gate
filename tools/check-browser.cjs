@@ -51,16 +51,17 @@ const playGames = ({ level, games }) => (async () => {
         if (n % 9 === 0) { btn('Compare types').click(); check(); for (let i = 0; i < 6; i++) { btn('Next: ').click(); check(); } btn('Back').click(); if (!playing()) note('Compare did not return to the gate', 1); }
         const r = JSON.parse(localStorage.getItem('swamp-gate-run')), e = GateRules.tonight(r);
         const good = e.role === 'friend' || !GateRules.brokenBy(e, GateRules.decreesOf(r)).length;
-        btn((Math.random() < .88 ? good : !good) ? 'Let through' : 'Turn away').click();
+        ((Math.random() < .88 ? good : !good) ? btn('Let through') || btn('Give a seat') : btn('Turn away')).click();
       } else {
         check();
         const r = JSON.parse(localStorage.getItem('swamp-gate-run') || 'null'), title = document.getElementById('screen-title').textContent;
-        if (!r || r.phase === 'end') { while (btn('Next')) { btn('Next').click(); check(); } if (r && r.tilly) { if (btn('Your rating')) { btn('Your rating').click(); check(); } else note(tag0() + ': no rating', 1); } ended++; break; }
+        if (!r || r.phase === 'end') { while (btn('Next')) { btn('Next').click(); check(); } if (r && r.tilly) { if (btn('Your rating')) { btn('Your rating').click(); check(); btn('Happy endings').click(); check(); } else note(tag0() + ': no rating', 1); } ended++; break; }
         if (!document.getElementById('evidence').hidden) { btn('Look closely').click(); check(); }
         const own = [...document.querySelectorAll('.btn')].filter(b => !/^(Read this|Menu|Look closely)/.test(b.textContent)), any = own[Math.floor(Math.random() * own.length)];
         if (title === 'Choose a plan' || !document.getElementById('evidence').hidden) { seen[title === 'Choose a plan' ? 'plan' : 'question'] = 1; any.click(); }
         else if (title === 'The king makes an offer') { seen.offer = 1; any.click(); }
-        else (btn('Next') || btn('On to night') || btn('Open the gate') || btn('Try this night')).click();
+        else if (btn('Warn') || btn('Give Nettle') || btn('Tell the')) { seen.deed = 1; any.click(); }
+        else (btn('Next') || btn('I will decide') || btn('On to night') || btn('Open the gate') || btn('Try this night')).click();
       }
     }
   }
@@ -98,9 +99,40 @@ const playTo = async (page, level, until) => { await page.evaluate(({ level, unt
       for (const level of ['Gentle', 'Standard', 'Tricky']) {
         const r = await page.evaluate(playGames, { level, games: 3 });
         ok(r.ended === 3, `${size} ${text} ${level}: ${r.ended} of 3 games ended`);
-        ok(r.seen === 3, `${size} ${text} ${level}: only ${r.seen} of plan, question and offer were seen`);
+        ok(r.seen === 4, `${size} ${text} ${level}: only ${r.seen} of plan, question, offer and choice were seen`);
         for (const k in r.issues) failures.push(`${size} ${text} ${level} ${k} (${r.issues[k]})`);
       }
+    });
+    // The longest gate notes: nobody is given a seat, so those who were turned away come back as well.
+    for (const size of [[1280, 720], [1024, 768]]) job(`full notes ${size}`, async () => {
+      const page = await open(browser, size, { 'swamp-gate-display': JSON.stringify({ text: 'large', contrast: null }) }); let looked = 0;
+      for (const level of ['gentle', 'standard', 'tricky']) for (let seed = 0; seed < 5; seed++) for (let night = 3; night < 6; night++) {
+        await page.evaluate(([level, seed, night]) => {
+          const R = GateRules, r = R.newRun(level, seed); r.phase = 'play';
+          for (let n = 0; n < 900 && !(r.night === night && r.phase === 'play'); n++) {
+            if (r.phase === 'intro') r.phase = 'play';
+            else if (r.phase === 'play') { const e = R.tonight(r); R.decide(r, !e.role && !R.brokenBy(e, R.decreesOf(r)).length); }
+            else if (r.phase === 'questions') R.answer(r, R.question(r).answers.findIndex(a => a.ok));
+            else if (r.phase === 'offer') R.reply(r, null);
+            else if (r.phase === 'night-over') { R.nextNight(r); if (r.night === night) r.phase = 'play'; }
+          }
+          r.told = night; localStorage.setItem('swamp-gate-run', JSON.stringify(r));
+        }, [level, seed, night]);
+        await page.reload(); await page.evaluate(() => document.fonts.ready); await press(page, 'Continue');
+        const r = await page.evaluate(() => {
+          const btn = t => [...document.querySelectorAll('.btn')].find(b => b.textContent.startsWith(t)); let over = 0, n = 0, text = '';
+          while (document.body.classList.contains('playing') && n < 14) {
+            btn('Look closely').click(); n++;
+            const last = [...document.querySelectorAll('#info > :not([hidden])')].at(-1).getBoundingClientRect().bottom, st = document.getElementById('status');
+            const o = last - st.getBoundingClientRect().top; if (o > over) { over = o; text = st.textContent; }
+            btn('Turn away').click();
+          }
+          return { over, n, text };
+        });
+        if (shots && size[0] === 1024 && level === 'tricky' && seed === 4 && night === 4) { await page.reload(); await press(page, 'Continue', 'Look closely'); await page.screenshot({ path: path.join(shots, 'fullnotes.png') }); }
+        looked += r.n; ok(r.n > 0, `full notes ${level} ${seed} ${night}: no gate`); ok(r.over <= 1, `full notes ${size} ${level} ${seed} night ${night}: over status by ${Math.round(r.over)}: ${r.text}`);
+      }
+      ok(looked > 200, 'full notes only looked at ' + looked);
     });
     job('two switches', async () => {
       const page = await open(browser, [1280, 720], { moving: 1 }), hi = () => page.textContent('#scan-status'), title = () => page.textContent('h1');
@@ -108,11 +140,11 @@ const playTo = async (page, level, until) => { await page.evaluate(({ level, unt
       await tap('Enter'); ok(await title() === 'The Swamp Gate', 'Enter on the blank stop did something');
       await tap('Space'); ok(await hi() === 'New game', 'first stop is ' + await hi()); await tap('Enter');
       await tap('Space', 2); await tap('Enter');
-      ok(await title() === 'You are hired', 'the story does not open the game: ' + await title());
-      await tap('Space'); await tap('Enter'); ok(await title() === 'Your sister', 'second scene is ' + await title());
-      await tap('Space', 3); ok(await hi() === 'Skip the story', 'third stop is ' + await hi()); await tap('Enter'); ok(await title() === 'Who wants a seat', 'skip went to ' + await title());
-      await page.reload(); await tap('Space'); await tap('Enter'); ok(await title() === 'You are hired', 'leaving during the opening lost the story');
-      await tap('Space', 3); await tap('Enter'); await tap('Space'); await tap('Enter');
+      ok(await title() === 'No soup again', 'the story does not open the game: ' + await title());
+      await tap('Space'); await tap('Enter'); ok(await title() === 'You are hired', 'second scene is ' + await title());
+      await tap('Space', 3); ok(await hi() === 'Skip the story', 'third stop is ' + await hi()); await tap('Enter'); ok(await title() === 'Who wants a seat', 'skip went to ' + await title()); 
+      await page.reload(); await tap('Space'); await tap('Enter'); ok(await title() === 'No soup again', 'leaving during the opening lost the story');
+      await tap('Space', 3); await tap('Enter'); await tap('Space'); await tap('Enter'); ok(await title() === 'Use a seat, or keep it?', 'the first choice is not explained: ' + await title()); await tap('Space'); await tap('Enter');
       ok(/^New tonight: What is on its head/.test(await title()), 'no lesson before night one: ' + await title());
       await tap('Space'); await tap('Enter'); ok(/Kinds of hat/.test(await title()), 'second lesson is ' + await title());
       await tap('Space'); await tap('Enter'); ok(/^Night 1/.test(await title()), 'level did not start: ' + await title());
@@ -129,7 +161,7 @@ const playTo = async (page, level, until) => { await page.evaluate(({ level, unt
       await f.click('h1'); const hi = () => f.textContent('#scan-status'), tap = async k => { await page.keyboard.press(k, { delay: 20 }); await page.waitForTimeout(100); };
       ok(await f.evaluate(() => document.documentElement.classList.contains('hc')), 'hub high contrast was ignored');
       ok(/Parked/.test(await hi()), 'did not open parked: ' + await hi());
-      await tap('Enter'); ok(/^Continue/.test(await hi()), 'unpark gave ' + await hi()); await tap('Enter'); await tap('Enter'); ok(await hi() === 'Let through', 'gate starts on ' + await hi());
+      await tap('Enter'); ok(/^Continue/.test(await hi()), 'unpark gave ' + await hi()); await tap('Enter'); await tap('Enter'); ok(/^(Let through|Give a seat)$/.test(await hi()), 'gate starts on ' + await hi());
       await page.waitForTimeout(3100); ok(await hi() === 'Turn away', 'auto scan gave ' + await hi());
       await tap('Space'); await page.waitForTimeout(3300); ok(await hi() === 'Turn away', 'the brake did not hold'); await tap('Space'); await page.waitForTimeout(3100); ok(await hi() === 'Look closely', 'the brake did not release');
       if (shots) await page.screenshot({ path: path.join(shots, 'hub-hc.png') });
@@ -139,7 +171,7 @@ const playTo = async (page, level, until) => { await page.evaluate(({ level, unt
       for (const contrast of [false, true]) {
         const page = await open(browser, [1280, 720], { 'swamp-gate-display': JSON.stringify({ text: null, contrast }) }); await page.addScriptTag({ path: axe });
         const scan = async where => { const v = await page.evaluate(() => axe.run().then(r => r.violations.map(x => x.id + ' ' + x.nodes[0].target))); for (const x of v) failures.push(`axe ${where} contrast ${contrast}: ${x}`); };
-        await scan('menu'); if (shots) await page.screenshot({ path: path.join(shots, 'menu' + contrast + '.png') }); await page.click('.btn:has-text("New game")'); await scan('level'); await press(page, 'Gentle'); await scan('story'); await press(page, 'Skip'); await scan('boat'); await press(page, 'Next'); await scan('lesson'); await press(page, 'Next: '); await scan('hats'); await press(page, 'On to night'); await scan('night'); await page.click('.btn:has-text("Open the gate")'); await page.click('.btn:has-text("Look closely")'); await scan('gate');
+        await scan('menu'); if (shots) await page.screenshot({ path: path.join(shots, 'menu' + contrast + '.png') }); await page.click('.btn:has-text("New game")'); await scan('level'); await press(page, 'Gentle'); await scan('story'); await press(page, 'Next', 'Next'); if (shots && !contrast) await page.screenshot({ path: path.join(shots, 'pip.png') }); await press(page, 'Next'); await scan('boat'); if (shots && !contrast) await page.screenshot({ path: path.join(shots, 'firstboat.png') }); await press(page, 'Next'); await scan('keep'); if (shots && !contrast) await page.screenshot({ path: path.join(shots, 'keep.png') }); await press(page, 'I will decide'); await scan('lesson'); await press(page, 'Next: '); await scan('hats'); await press(page, 'On to night'); await scan('night'); await page.click('.btn:has-text("Open the gate")'); await page.click('.btn:has-text("Look closely")'); await scan('gate');
         await page.click('.btn:has-text("Menu")'); await page.click('.btn:has-text("Settings")'); await scan('settings'); if (shots) await page.screenshot({ path: path.join(shots, 'settings' + contrast + '.png') });
         await page.click('.btn:has-text("Back")'); await page.click('.btn:has-text("Main menu")'); await page.click('.btn:has-text("Credits")'); await scan('credits'); if (shots && !contrast) await page.screenshot({ path: path.join(shots, 'credits.png') });
       }
@@ -151,8 +183,8 @@ const playTo = async (page, level, until) => { await page.evaluate(({ level, unt
     });
     job('papers', async () => {
       const page = await open(browser, [1280, 720], {}); await night(page, 'standard', 1); await page.reload(); await page.click('.btn:has-text("Continue")');
-      while (await page.evaluate(() => document.body.classList.contains('playing'))) await page.evaluate(() => { const r = JSON.parse(localStorage.getItem('swamp-gate-run')), e = GateRules.tonight(r), good = e.role === 'friend' || !GateRules.brokenBy(e, GateRules.decreesOf(r)).length; [...document.querySelectorAll('.btn')].find(b => b.textContent === (good ? 'Let through' : 'Turn away')).click(); });
-      await press(page, 'Next night', 'Skip', 'Next'); ok(/check papers/.test(await page.textContent('h1')), 'night two does not teach papers');
+      while (await page.evaluate(() => document.body.classList.contains('playing'))) await page.evaluate(() => { const r = JSON.parse(localStorage.getItem('swamp-gate-run')), e = GateRules.tonight(r), good = e.role === 'friend' || !GateRules.brokenBy(e, GateRules.decreesOf(r)).length; [...document.querySelectorAll('.btn')].find(b => good ? /^(Let through|Give a seat)/.test(b.textContent) : b.textContent === 'Turn away').click(); });
+      await press(page, 'Next night', 'Skip', 'Next', 'I will decide'); ok(/check papers/.test(await page.textContent('h1')), 'night two does not teach papers');
       if (shots) await page.screenshot({ path: path.join(shots, 'lesson-papers.png') });
       await press(page, 'On to night 2', 'Open the gate');
       await page.evaluate(() => { const r = JSON.parse(localStorage.getItem('swamp-gate-run')); r.index = r.queue.findIndex(e => GateRules.mismatches(GateRules.toadOf(e), e.papers).length); localStorage.setItem('swamp-gate-run', JSON.stringify(r)); });
@@ -171,7 +203,8 @@ const playTo = async (page, level, until) => { await page.evaluate(({ level, unt
         const page = await open(browser, size, { 'swamp-gate-display': JSON.stringify({ text, contrast: null }) }), title = () => page.textContent('h1');
         const shot = n => shots && page.screenshot({ path: path.join(shots, `${text}-${n}.png`) });
         await playTo(page, 'standard', "r.night === 4 && r.phase === 'intro'"); ok(/letter/.test(await title()), 'night four opens on ' + await title()); await shot('letter');
-        await press(page, 'Skip'); await shot('boat'); await press(page, 'Next'); while (/^New tonight/.test(await title())) await press(page, await page.textContent('.btn')); await shot('night'); ok(await page.evaluate(() => { const a = document.getElementById('choices').getBoundingClientRect(), b = document.getElementById('bar').getBoundingClientRect(); return Math.abs(a.right - b.right) < 3; }), 'night page is not full width'); await playTo(page, 'standard', "r.night === 4 && r.phase === 'intro'"); await press(page, 'Skip'); await press(page, 'Menu', 'Resume'); ok(await title() === 'Who wants a seat', 'the menu lost the page: ' + await title());
+        await press(page, 'Skip'); await shot('boat'); await press(page, 'Next'); if (/^Who else/.test(await title())) { await shot('boat2'); await press(page, 'Next'); } await shot('keep'); await press(page, 'I will decide'); while (/^New tonight/.test(await title())) await press(page, await page.textContent('.btn')); await shot('night'); ok(await page.evaluate(() => { const a = document.getElementById('choices').getBoundingClientRect(), b = document.getElementById('bar').getBoundingClientRect(); return Math.abs(a.right - b.right) < 3; }), 'night page is not full width'); await playTo(page, 'standard', "r.night === 4 && r.phase === 'intro'"); await press(page, 'Skip'); await press(page, 'Menu', 'Resume'); ok(await title() === 'Who wants a seat', 'the menu lost the page: ' + await title());
+        await playTo(page, 'standard', "r.night === 3 && r.phase === 'intro'"); await press(page, 'Skip'); ok(/The list/.test(await title()), 'night three has no choice: ' + await title()); await shot('deed'); await press(page, 'Warn the bakers', 'Next'); ok(await title() === 'Who wants a seat', 'the choice led to ' + await title());
         await playTo(page, 'standard', "r.phase === 'questions'"); ok(/Henchman has a question/.test(await title()), 'question opens on ' + await title()); await press(page, 'Look closely'); await shot('question');
         for (const right of [true, false]) {
           await playTo(page, 'standard', "r.phase === 'questions'");
@@ -182,8 +215,8 @@ const playTo = async (page, level, until) => { await page.evaluate(({ level, unt
         await playTo(page, 'gentle', "r.phase === 'offer'"); ok(/offer/.test(await title()), 'offer opens on ' + await title()); await shot('offer');
         await playTo(page, 'gentle', "r.phase === 'plan'"); await press(page, 'Skip'); ok(await title() === 'Choose a plan', 'plan opens on ' + await title()); await shot('plan'); ok(await page.evaluate(() => document.querySelector('#portrait img').src.endsWith('hero.png')), 'wrong portrait on the plan');
         await playTo(page, 'gentle', "r.phase === 'night-over' && r.night === 6"); await shot('nightover');
-        await playTo(page, 'gentle', "r.phase === 'end'"); ok(await title() === 'Out of the tower', 'the ending opens on ' + await title()); await press(page, 'Next', 'Next'); await shot('shore'); while (await page.evaluate(() => document.querySelector('.btn').textContent === 'Next')) await press(page, 'Next'); await shot('ending'); await press(page, 'Whole ending'); ok(await title() === 'Out of the tower', 'the ending cannot be heard again'); await page.reload(); await press(page, 'Continue'); ok(await title() === 'Out of the tower', 'the ending is lost on reload'); await press(page, 'Skip', 'Your rating'); ok(await title() === 'Rating: 5 of 5 lanterns', 'a perfect game is rated ' + await title()); ok(/new ending!/.test(await page.textContent('#body')), 'reloading lost the new ending'); await shot('rating');
-        await press(page, 'Main menu'); ok(/Endings found: 1 of /.test(await page.textContent('#body')), 'the ending was not kept'); ok(/Gentle 5/.test(await page.textContent('#body')), 'the rating was not kept'); await shot('menu');
+        await playTo(page, 'gentle', "r.phase === 'end'"); ok(await title() === 'Out of the tower', 'the ending opens on ' + await title()); await press(page, 'Next', 'Next'); await shot('shore'); while (await page.evaluate(() => document.querySelector('.btn').textContent === 'Next')) await press(page, 'Next'); await shot('ending'); await press(page, 'Whole ending'); ok(await title() === 'Out of the tower', 'the ending cannot be heard again'); await page.reload(); await press(page, 'Continue'); ok(await title() === 'Out of the tower', 'the ending is lost on reload'); await press(page, 'Skip', 'Your rating'); ok(await title() === 'Rating: 5 of 5 lanterns', 'a perfect game is rated ' + await title()); ok(/new ending!/.test(await page.textContent('#body')), 'reloading lost the new ending'); await shot('rating'); await press(page, 'Happy endings'); ok(/Happy endings: 11 of 12/.test(await title()), 'saving everybody gives ' + await title()); await shot('happy'); await page.evaluate(() => { const b = JSON.parse(localStorage.getItem('swamp-gate-best')); b.happy = GateEndings.ORDER.concat('tilly'); localStorage.setItem('swamp-gate-best', JSON.stringify(b)); }); await page.reload(); await press(page, 'Happy endings', 'The last page'); ok(await title() === 'Everybody home', 'last page opens on ' + await title()); await shot('everyone'); await press(page, 'Skip', 'Back');
+        ok(/Endings found: 1 of /.test(await page.textContent('#body')), 'the ending was not kept'); ok(/Gentle 5/.test(await page.textContent('#body')), 'the rating was not kept'); await shot('menu');
       }
     });
     job('phone', async () => {

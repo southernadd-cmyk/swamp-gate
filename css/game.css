@@ -197,7 +197,11 @@ body.title #game-name { visibility: hidden; }   /* the big title is already ther
   html.large-text body:not(.playing):not(.guide) #screen { grid-template-columns: minmax(0, .72fr) minmax(0, 1.28fr); }
   html.large-text body.playing #screen { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); }
   html.large-text body.playing .btn:nth-child(n) { font-size: 1rem; min-height: 0; padding: 5px 4px 9px; gap: 1px; line-height: 1.25; }
-  html.large-text body.playing #info { gap: 5px; }
+  html.large-text body.playing #info { gap: 3px; }
+  html.large-text body.playing #info section { padding-block: .2em; }
+  html.large-text body.playing #info li { margin-block: 0; }
   html.large-text:not(.hc) #body { padding: 6px 12px; }
 }
+/* Small screen, large text, and a full note: a little less space between lines. */
+@media (min-width: 761px) and (max-width: 1100px) { html.large-text body.playing #info section { line-height: 1.22; } }
 @media (forced-colors: active) { .btn, section, #body, #cards figure { border: 3px solid !important; } .ico { display: none; } }

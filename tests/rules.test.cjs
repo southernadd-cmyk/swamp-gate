@@ -1,25 +1,5 @@
 'use strict';
-const test = require('node:test'), assert = require('node:assert');
-const R = require('../js/rules.js'), E = require('../js/endings.js');
-const SEEDS = 200;
-const good = run => { const e = R.tonight(run); return e.role === 'friend' ? R.seatsLeft(run) > 0 : !R.brokenBy(e, R.decreesOf(run)).length; };
-// Plays a whole story. p: gate(run), pick(run, plans), talk(run, question), offer(run), night(run)
-function play(level, seed, p = {}) {
-  const run = R.newRun(level, seed); let peak = 0, retries = 0;
-  for (let n = 0; n < 5000; n++) {
-    peak = Math.max(peak, run.suspicion);
-    if (run.phase === 'plan') { const plans = R.plansFor(run); assert.ok(R.choosePlan(run, p.pick ? p.pick(run, plans) : plans[0])); }
-    else if (run.phase === 'intro') { if (p.night) p.night(run); run.phase = 'play'; }
-    else if (run.phase === 'play') R.decide(run, (p.gate || good)(run));
-    else if (run.phase === 'questions') { const q = R.question(run); if (p.asked) p.asked(run, q); R.answer(run, p.talk ? p.talk(run, q) : q.answers.findIndex(a => a.ok)); }
-    else if (run.phase === 'offer') R.reply(run, p.offer ? p.offer(run) : null);
-    else if (run.phase === 'night-over') R.nextNight(run);
-    else if (run.phase === 'caught') { if (++retries > 25) return { run, peak, retries }; R.retryNight(run); }
-    else return { run, peak, retries };
-    assert.ok(R.validRun(JSON.parse(JSON.stringify(run))), `${level} ${seed} night ${run.night} ${run.phase} would not reload`);
-  }
-  assert.fail('never ended');
-}
+const { R, E, SEEDS, good, play, test, assert } = require('./play.cjs');
 
 for (const level of R.LEVELS) {
   test(level + ': careful play frees Tilly with any plan, and is never caught', () => {
@@ -74,12 +54,14 @@ test('standard cannot save everyone, and choices change the plans and the ending
     const { run } = play('standard', s, { gate: r => R.tonight(r).role === 'friend' ? good(r) && jobs(r) : good(r), pick: (r, p) => { p.forEach(x => plans.add(x)); return p[0]; } });
     ends.add(E.tell(run.crew.map(c => c.who), run).id); assert.ok(run.crew.length < 11);
   }
+  // Different people chosen by hand, not just by job, reach many different endings.
+  for (let s = 0; s < 60; s++) { const { run } = play('standard', s, { gate: r => { const e = R.tonight(r); return good(r) && (e.role !== 'friend' || e.who === 'tilly' || (s * 7 + e.who.charCodeAt(0) * 3 + e.who.length) % 5 < 2); } }); ends.add(E.tell(run.crew.map(c => c.who), run).id); }
   assert.deepEqual([...plans].sort(), Object.keys(R.PLANS).sort());
   assert.ok(ends.size >= 6, [...ends].join());
 });
-test('a full boat sends the next one back, and they return two nights later', () => {
+test('those who are turned away return two nights later, once', () => {
   const back = [];
-  play('standard', 4, { gate: r => R.tonight(r).role === 'friend' || good(r), night: r => back.push(...r.queue.filter(e => e.again).map(e => [r.night, e.who])) });
+  play('standard', 4, { gate: r => good(r) && (R.tonight(r).role !== 'friend' || r.night > 3), night: r => back.push(...r.queue.filter(e => e.again).map(e => [r.night, e.who])) });
   assert.ok(back.length); for (const [n, who] of back) assert.ok(R.ASKERS[n - 3].includes(who));
 });
 test('naming a friend clears suspicion but costs them, and marks the ending', () => {
@@ -102,48 +84,7 @@ test('the early nights have a real mix of hats', () => {
   assert.ok(hats.size >= 7, [...hats].join());
 });
 
-test('the story has every scene, and no gaps, whatever has happened', () => {
-  const S = require('../js/story.js');
-  const ok = list => { for (const x of list) { assert.ok(x.pond || S.CAST[x.who], x.who); assert.ok(x.title && x.paras.length); for (const p of x.paras) { assert.ok(!/undefined|null|NaN/.test(p), p); assert.ok(p.length <= 260, p.length + ': ' + p); } } };
-  for (const level of R.LEVELS) for (let s = 0; s < 40; s++) {
-    const { run } = play(level, s, { gate: r => R.tonight(r).role === 'friend' ? good(r) && (r.index + s) % 3 > 0 : good(r), offer: r => s % 2 ? r.crew[0].who : null, night: r => ok(S.scenes(r, R)), asked: r => ok([S.questionScene(r)]) });
-    const e = E.tell(run.crew.map(c => c.who), run.named === 'nobody' ? { plan: run.plan } : run); ok(e.pages); ok([e.last, S.TOWER_ENDING]);
-  }
-  for (const who of Object.keys(R.PEOPLE)) assert.ok(S.PEOPLE[who].plea);
-  for (const p of Object.keys(R.PLANS)) assert.ok(S.PLANS[p].text);
-});
 
-test('every one of the 2,048 possible boats has its own ending', () => {
-  const name = w => w[0].toUpperCase() + w.slice(1), all = new Set(), fates = new Set(), stories = [];
-  assert.deepEqual([...E.ORDER].sort(), Object.keys(R.PEOPLE).filter(w => w !== 'tilly').sort());
-  assert.equal(Object.keys(E.PAIRS).length, 55);
-  for (let m = 0; m < 2048; m++) {
-    const crew = E.ORDER.filter((w, i) => m >> i & 1), e = E.tell(crew), again = E.tell([...crew].reverse());
-    assert.deepEqual(e, again, 'the order they were saved in changed the story');
-    const pages = e.pages.concat(e.last), text = pages.map(p => p.title + ' ' + p.paras.join(' ')).join('\n'), shore = pages.filter(p => p.pond).flatMap(p => p.paras).join(' ');
-    assert.ok(!all.has(text), 'same story twice: ' + crew); all.add(text); fates.add(e.id); stories.push(new Set(pages.flatMap(p => p.paras)));
-    for (const p of pages) { assert.ok(p.paras.length <= 3 && p.paras.every(x => x && x.length <= 260 && !/undefined/.test(x)), crew + ' ' + p.title); }
-    for (const w of E.ORDER) assert.equal(new RegExp('\\b' + name(w) + '\\b').test(shore), crew.includes(w), name(w) + ' on the shore: ' + crew);
-    assert.ok(E.FATES.find(f => f.id === e.id).by.every(w => crew.includes(w)), 'a fate led by someone who is not there');
-  }
-  assert.equal(fates.size, E.FATES.length, 'some fates never happen');
-  // Adding or losing one toad must change a good part of the story, not just one line.
-  let same = 0, n = 0; for (let m = 0; m < 2048; m++) for (let i = 0; i < 11; i++) { const a = stories[m], b = stories[m ^ 1 << i]; same += [...a].filter(x => b.has(x)).length / a.size; n++; }
-  console.log('shared by boats one toad apart: ' + Math.round(same / n * 100) + '%'); assert.ok(same / n < .4);
-});
-
-test('the rating: five lanterns, each lost for its own reason', () => {
-  const S = require('../js/story.js'), out = run => R.rating(run).filter(l => !l.ok).map(l => l.id);
-  for (const l of R.rating({})) assert.equal(S.LANTERNS[l.id].length, 2); assert.equal(S.RANKS.length, 6);
-  for (const level of R.LEVELS) for (let s = 0; s < 40; s++) {
-    assert.deepEqual(out(play(level, s).run), [], level + ' ' + s + ': careful play should light all five');
-    assert.deepEqual(out(play(level, s, { gate: r => good(r) && !(r.night === 1 && R.tonight(r).role) }).run), ['seats']);
-    assert.deepEqual(out(play(level, s, { offer: r => r.crew[0].who }).run), ['secret']);
-    assert.deepEqual(out(play(level, s, { talk: (r, q) => q.answers.findIndex(a => !a.ok) }).run), ['answers']);
-    let n = 0; assert.deepEqual(out(play(level, s, { gate: r => { const e = R.tonight(r); return !e.role && R.brokenBy(e, R.decreesOf(r)).length && r.suspicion < 2 && n < 4 ? (n++, true) : good(r); } }).run), ['eyes'], level + ' ' + s);
-  }
-});
-test('the hint always names an ending not found yet, and runs out only at the end', () => {
-  const found = []; for (const f of E.FATES) { assert.match(E.hint(found, found.length), /not seen/); found.push(f.id); }
-  assert.match(E.hint(found, 3), /every ending/);
+test('nobody can save everybody in one game, on any level', () => {
+  for (const [level, most] of [['gentle', 10], ['standard', 8], ['tricky', 7]]) for (let s = 0; s < 40; s++) { const n = play(level, s).run.crew.length; assert.ok(n <= most, level + ' ' + s + ' saved ' + n); }
 });
