@@ -27,6 +27,7 @@
   if (!R.validRun(run)) run = null;
   const saveRun = () => { if (run) store.write('run', run); else store.remove('run'); };
   const best = store.read('best') || {};
+  const achieve = () => hub.achieve(GateAchievements.signals(best), store.profile);
   const marksOn = () => help.marks === null ? !!run && run.level === 'gentle' : help.marks;
 
   // ── Display: the hub's settings are the starting point; a choice made here wins ──
@@ -525,7 +526,7 @@
     add('fates', story.id); add('crews', mask); for (const w of story.happy) add('happy', w);
     if (!best.ratings || typeof best.ratings !== 'object') best.ratings = {};
     best.ratings[run.level] = Math.max(best.ratings[run.level] || 0, lit);
-    store.write('best', best); saveRun();
+    store.write('best', best); saveRun(); achieve();
     tell(story.pages, 0, () => showLast(story.last, [], finish));
   }
   function showLast(sc, before, again) {
@@ -678,7 +679,7 @@
     if (i >= 0) scanner.focusItem(current.choices[i].id);
   });
 
-  hub.start();
+  hub.start(); achieve();
   applyDisplay();
   showMain();
   // The note's colour swatches need the picture: redraw if a night was opened before it arrived.
