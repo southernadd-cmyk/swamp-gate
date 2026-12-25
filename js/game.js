@@ -79,7 +79,7 @@
     for (const el of document.querySelectorAll('.scan-hi, .scan-paused')) el.classList.remove('scan-hi', 'scan-paused');
     const item = s.items[s.index];
     if (item) { item.el.classList.add('scan-hi'); if (s.braked) item.el.classList.add('scan-paused'); }
-    $('scan-status').textContent = item ? item.label : s.parked ? 'Parked. Press Enter to start scanning.' : scan.mode === 'auto' ? 'Scanning' : 'Space to scan';
+    $('scan-status').textContent = item ? item.label : s.parked ? 'Parked. Press your switch to start scanning.' : scan.mode === 'auto' ? 'Scanning' : 'Press your Next switch to scan';
   }
 
   // ── Screens ───────────────────────────────────────────────
@@ -603,7 +603,7 @@
     const choices = [
       { id: 'auto', label: 'Auto scan: ' + (scan.mode === 'auto' ? 'On, one switch' : 'Off, two switches'), act: () => {
         scan.mode = scan.mode === 'auto' ? 'manual' : 'auto'; hub.tellScan({ autoScan: scan.mode === 'auto' }); scanner.prefsChanged();
-        again('auto', scan.mode === 'auto' ? 'Auto scan on. One switch. The highlight moves by itself; Enter chooses.' : 'Auto scan off. Two switches. Space moves the highlight; Enter chooses.');
+        again('auto', scan.mode === 'auto' ? 'Auto scan on. One switch. Wait for your choice to be highlighted, then press your switch.' : 'Auto scan off. Two switches. Next switch moves the highlight; Select switch chooses.');
       } },
       { id: 'speed', label: 'Scan speed: ' + secs + (secs === 1 ? ' second' : ' seconds'), act: () => {
         const next = secs % 5 + 1; scan.interval = next * 1000; hub.tellScan({ scanInterval: scan.interval });
@@ -646,10 +646,10 @@
     ['Papers and spies', ['From night two, toadz carry papers. If the papers do not match the toad, turn it away. Look closely puts them side by side.', 'Spies whisper too, but they do not fit your note. Letting one in adds 2 to suspicion.']],
     ['Endings and rating', ['Who is in the boat decides what happens to everybody. Nobody can save them all in one game, so play again until all 12 have had a happy ending.', 'You are also rated out of five lanterns: free Tilly, waste no seats, make three mistakes or fewer, give the Henchman true answers, and never give the king a name.']],
     ['Not sure?', ['Not sure what counts? Compare types shows real toadz side by side, with what is allowed tonight.', 'Look closely describes the toad in front of you, as often as you like. Neither one costs anything.']],
-    ['Your switches', ['One switch: the highlight moves by itself. Press Enter to choose. Space pauses it, if the brake is on.', 'Two switches: Space moves the highlight and Enter chooses.']],
+    ['Your switches', ['The highlight moves by itself. Wait for your choice, then press your switch.', 'Press your Next switch to move the highlight. Press your Select switch to choose.']],
   ];
   function showHowTo(page, back, turned = false) {
-    const [title, paras] = HOW[page], next = (page + 1) % HOW.length, read = title + '. ' + paras.join(' ');
+    const [title, instructions] = HOW[page], paras = title === 'Your switches' ? [instructions[scan.mode === 'auto' ? 0 : 1]] : instructions, next = (page + 1) % HOW.length, read = title + '. ' + paras.join(' ');
     show({
       title: 'How to play: ' + title, paragraphs: paras.concat({ text: 'Page ' + (page + 1) + ' of ' + HOW.length, className: 'note' }), keepId: turned ? 'next' : null, say: read,
       choices: [

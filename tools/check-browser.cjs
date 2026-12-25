@@ -158,7 +158,7 @@ const playTo = async (page, level, until) => { await page.evaluate(({ level, unt
       await tap('Space', 3); await tap('Enter'); ok(/toad|robot|skeleton/i.test(await page.textContent('#status')), 'Look closely said nothing');
       ok(await hi() === 'Look closely', 'highlight moved after Look closely');
       await tap('Space', 5); ok(await hi() === 'Let through', 'loop gave ' + await hi()); await tap('Enter'); ok(/^Night 1 of 7 · Toad 2/.test(await title()), 'choice was not taken');
-      ok(await hi() === 'Space to scan', 'next toad did not open at the blank stop');
+      ok(await hi() === 'Press your Next switch to scan', 'next toad did not open at the blank stop');
       await page.reload(); await tap('Space'); ok(/^Continue/.test(await hi()), 'no saved game after reload'); await tap('Enter'); ok(/^Night 1 of 7 · Toad 2/.test(await title()), 'save did not resume');
     });
     job('one switch in the hub', async () => {
