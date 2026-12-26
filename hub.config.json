@@ -8,6 +8,12 @@
   "image": "cover.webp",
   "standalone": true,
   "profileSaves": 1,
+  "controls": {
+    "oneSwitch": "Wait for your choice to be highlighted, then press your switch.",
+    "speech": true,
+    "timers": false,
+    "twoSwitch": "Next switch moves the highlight; Select switch chooses."
+  },
   "hubs": { "switch": true, "benny": false },
   "achievements": [
     {"id": "tilly-is-free", "title": "Tilly Is Free", "description": "Free Tilly and see how the story ends.", "progress": {"event": "ending-found", "target": 1}},
