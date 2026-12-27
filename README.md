@@ -18,3 +18,7 @@ A story and deduction game for one or two switches. King Gremplin has locked you
 - `cover.webp` is made by `tools/build_cover.cjs`.
 
 A push to `main` runs the tests and publishes the game. The Switch Game Hub lists it while `hubs.switch` in `hub.config.json` is true; set it to false to take the game off the hub.
+
+## Licence
+
+The [MIT licence](LICENSE) covers this game's own source code only. The dock goods in `assets/props.png` (CC BY-SA 3.0), the toadz (CC0) and the Lexend font (SIL Open Font License) keep their own licences: see [CREDITS.md](CREDITS.md).
