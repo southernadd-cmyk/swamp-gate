@@ -431,13 +431,25 @@
     const e = R.tonight(run);
     scene.night(run.night); scene.show(sprite(e.toad), leaving, true);
     const status = looked ? seenWords() : e.role ? claim() + warning() : '';
+    // Begin manual inspection on a reversible action, never an admission.
+    // Automatic description users already have the evidence on arrival.
+    if (!redraw && !keepId && !looked && scan.mode === 'manual') {
+      keepId = 'look';
+      say = [say, 'Look closely.'].filter(Boolean).join(' ');
+    }
+    const admit = e.role && run.night < R.NIGHTS && R.seatsLeft(run) ? 'Give a seat' : 'Let through';
     show({
       title: nightWords() + ' · Toad ' + (run.index + 1) + ' of ' + run.queue.length, playing: true, night: true, redraw, keepId, say,
       status: [feedback, status].filter(Boolean).join(' '),
       choices: [
-        { id: 'in', label: e.role && run.night < R.NIGHTS && R.seatsLeft(run) ? 'Give a seat' : 'Let through', act: () => decide(true) },
+        { id: 'in', label: admit, act: () => decide(true) },
         { id: 'out', label: 'Turn away', act: () => decide(false) },
-        { id: 'look', label: 'Look closely', act: () => { looked = true; showPlay({ redraw: true, keepId: 'look' }); speakHeld(lookWords()); } },
+        { id: 'look', label: 'Look closely', act: () => {
+          const manual = scan.mode === 'manual';
+          looked = true;
+          showPlay({ redraw: true, keepId: manual ? 'in' : 'look' });
+          speakHeld(lookWords() + (manual ? ' ' + admit + '.' : ''));
+        } },
         { id: 'compare', label: 'Compare types', act: () => showCompare(() => showPlay({ keepId: 'compare', keepLook: true })) },
         { id: 'rules', label: 'Hear the rules', act: () => speakHeld(nightWords() + '. ' + rulesWords() + ' ' + tipWords() + ' Suspicion ' + run.suspicion + ' of ' + R.MAX_SUSPICION + '.') },
         { id: 'menu', label: 'Menu', act: () => showPause() },
@@ -468,7 +480,7 @@
     show({
       title: sc.title, portrait: 'henchman', paragraphs: paras, say: keepId ? null : read, keepId, evidence: { toad: q.toad, lines: [log] },
       choices: q.answers.map((a, i) => ({ id: 'a' + i, label: a.text, act: () => showAnswered(R.answer(run, i)) })).concat(
-        { id: 'look', label: 'Look closely', act: () => { const w = R.describe(q.toad); $('evidence').lastChild.replaceChildren(el('p', log), el('p', w)); speakHeld(log + ' ' + w); } },
+        { id: 'look', label: 'Look closely', act: () => { const w = R.describe(q.toad); $('evidence').lastChild.replaceChildren(el('p', log), el('p', w)); speakHeld(w); } },
         { id: 'menu', label: 'Menu', act: () => showPause() }),
     });
   }
