@@ -106,6 +106,7 @@
     document.body.classList.toggle('telling', !!spec.portrait);
     document.body.classList.toggle('asking', !!spec.evidence);
     document.body.classList.toggle('night', !!spec.night);
+    document.body.classList.toggle('weighing', !!spec.weighing);
     $('scene').className = spec.portrait ? 'story ' + spec.portrait : '';
     $('canvas').hidden = !!spec.portrait; $('portrait').hidden = !spec.portrait;
     if (spec.portrait) $('portrait').replaceChildren(portraits[spec.portrait]);
@@ -162,7 +163,8 @@
       $('papers').hidden = false; $('papers').replaceChildren(table);
     }
   }
-  const seatWords = n => (['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][n] || n) + (n === 1 ? ' seat' : ' seats');
+  const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+  const seatWords = n => (NUMBERS[n] || n) + (n === 1 ? ' seat' : ' seats'), countWords = n => n ? NUMBERS[n] || String(n) : 'none';
   function doneWords(f) {
     const i = run.queue.indexOf(f);
     if (i >= run.index) return '';
@@ -310,7 +312,7 @@
   // A choice with no right answer. What comes of it is shown the next night, and in the ending.
   function showDeed() {
     const id = R.pendingDeed(run); if (!id) { showBoat(); return; }
-    const d = S.DEEDS[id], cost = R.DEEDS[id].seat ? 'You have ' + seatWords(R.seatsLeft(run)) + '.' : 'Suspicion is ' + run.suspicion + ' of ' + R.MAX_SUSPICION + '.';
+    const d = S.DEEDS[id], cost = R.DEEDS[id].seat ? 'You have ' + seatWords(R.seatsLeft(run)) + '. Giving one away leaves ' + countWords(R.seatsLeft(run) - R.DEEDS[id].seat) + '.' : 'Suspicion is ' + run.suspicion + ' of ' + R.MAX_SUSPICION + '.';
     const paras = d.paras.concat({ text: cost, className: 'note' }), read = d.title + '. ' + paras.map(p => p.text || p).join(' ');
     const pick = yes => () => { const o = d[yes ? 'yes' : 'no']; R.doDeed(run, id, yes); saveRun(); tell([{ who: d.who, title: o.label, paras: [o.said] }], 0, showBoat); };
     show({
@@ -444,7 +446,7 @@
       title: nightWords() + ' · Toad ' + (run.index + 1) + ' of ' + run.queue.length, playing: true, night: true, redraw, keepId, say,
       status: [feedback, status].filter(Boolean).join(' '),
       choices: [
-        { id: 'in', label: admit, act: () => decide(true) },
+        { id: 'in', label: admit, act: () => R.seatCost(run) ? showSeat() : decide(true) },
         { id: 'out', label: 'Turn away', act: () => decide(false) },
         { id: 'look', label: 'Look closely', act: () => {
           // Two switches: rest on the blank stop ('' matches no choice). A double press then does
@@ -459,6 +461,27 @@
       ],
     });
     scene.fit();   // now that the page is laid out
+  }
+  // A seat cannot be taken back, so what it costs is shown before it is given. Go back is first, so that a
+  // double press never gives a seat.
+  function showSeat() {
+    const c = R.seatCost(run), up = n => n > run.suspicion ? 'goes from ' + run.suspicion + ' to ' + n : 'stays at ' + n;
+    const shuts = [!c.hidden && c.friend, c.spies && c.spy].includes(R.MAX_SUSPICION);
+    const paras = ['The boat has ' + seatWords(c.left) + ' left. Giving one away leaves ' + countWords(c.after) + '. ' +
+        (c.later ? countWords(c.later).replace(/^./, x => x.toUpperCase()) + ' new ' + (c.later === 1 ? 'toad' : 'toadz') + ' will ask on later nights.' : 'Nobody new will ask after tonight.'),
+      (c.hidden ? 'Marsh\'s papers will hide a friend, so suspicion stays at ' + run.suspicion + '.' : 'If they break a rule, suspicion ' + up(c.friend) + ' of ' + R.MAX_SUSPICION + '.') +
+        (c.spies ? ' If they are a spy, it ' + up(c.spy) + ', and no seat is filled.' : '') + (shuts ? ' At ' + R.MAX_SUSPICION + ', the gate shuts and you try the night again.' : '')];
+    if (warning()) paras.push(warning().trim());
+    const title = 'Give this toad a seat?', read = title + ' ' + paras.join(' ');
+    show({
+      title, night: true, weighing: true, paragraphs: paras, say: read,
+      choices: [
+        { id: 'back', label: 'Go back', act: () => showPlay({ keepId: 'in', keepLook: true }) },
+        { id: 'give', label: 'Give the seat', act: () => decide(true) },
+        { id: 'read', label: 'Read this again', act: () => speakHeld(read) },
+        { id: 'menu', label: 'Menu', act: () => openMenu(showSeat) },
+      ],
+    });
   }
   // The scan waits until a long reading has finished.
   function speakHeld(words) { scanner.hold(); speech.speak(words, () => scanner.release()); }
@@ -654,7 +677,7 @@
   // ── How to play ───────────────────────────────────────────
   const HOW = [
     ['The gate', ['Toadz come to the gate one at a time. Look at the toad, then read the king\'s rules.', 'If the toad breaks a rule, turn it away. If not, let it through. Take as long as you like.']],
-    ['The boat', ['A boat is hidden in the reeds, just past the gate. It leaves on the seventh night, and it can only go once. Some toadz whisper to you, because they need a seat in it. Your note says who they are, why they need it, and what they look like.', 'They break the king\'s rules, so letting one through adds 1 to suspicion. The boat starts with eight seats on Gentle, six on Standard and five on Tricky. Eleven toadz will ask, so each seat you fill is one fewer for somebody later.']],
+    ['The boat', ['A boat is hidden in the reeds, just past the gate. It leaves on the seventh night, and it can only go once. Some toadz whisper to you, because they need a seat in it. Your note says who they are, why they need it, and what they look like.', 'They break the king\'s rules, so letting one through adds 1 to suspicion. The boat starts with eight seats on Gentle, six on Standard and five on Tricky. Eleven toadz will ask, so each seat you fill is one fewer for somebody later. You see what a seat costs before you give it.']],
     ['Your crew', ['Some of the toadz you save have a job, such as a boat builder or a locksmith. They help on later nights, and with the rescue.', 'Others can offer nothing. Everyone you save, and everyone you do not, changes how the story ends.']],
     ['Suspicion', ['A mistake at the gate adds 1. At 5, the gate shuts and you try the night again.', 'Three right calls in a row take 1 away, or two on Gentle. So good work at the gate buys you room to help.']],
     ['The Henchman', ['Some nights he asks about a toad you let through. You get three answers, and he checks every fact in them.', 'Look at the toad and the gate log, and choose the answer that is true. A good answer can lower suspicion. A bad one raises it.']],

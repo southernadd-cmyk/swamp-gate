@@ -257,6 +257,16 @@
   const seatsLeft = run => run.seats - run.left;
   const warned = run => { const e = tonight(run); return !!e && e.role === 'spy' && has(run, 'lookout'); };
 
+  // What giving the toad at the gate a seat would cost, for the player to weigh first. It is null when there is no
+  // seat to give. It must read the same for a friend and a spy, and never says whether a rule is broken.
+  function seatCost(run) {
+    const e = tonight(run);
+    if (!e || !e.role || run.night >= NIGHTS || seatsLeft(run) < 1) return null;
+    const hidden = !!run.forged && run.left === 0, most = n => Math.min(MAX_SUSPICION, run.suspicion + n);
+    return { left: seatsLeft(run), after: seatsLeft(run) - 1, hidden, friend: most(hidden ? 0 : 1), spy: most(2),
+      spies: SPIES[run.level].slice(0, run.night).some(n => n > 0), later: ASKERS.slice(run.night, NIGHTS - 1).flat().length };
+  }
+
   // letIn: true to let the toad through, false to turn it away.
   function decide(run, letIn) {
     const e = tonight(run), t = toadOf(e), decrees = decreesOf(run), broken = brokenBy(e, decrees), person = e.who && PEOPLE[e.who];
@@ -389,6 +399,6 @@
       ['plan', 'intro', 'play', 'questions', 'offer', 'night-over', 'caught', 'end'].includes(r.phase) && typeof r.start === 'string';
   }
 
-  return { NIGHTS, MAX_SUSPICION, LEVELS, DECREES, PLAN, SPIES, SEATS, ASKERS, PEOPLE, PLANS, QUESTIONS, CROWD, DEEDS, pendingDeed, doDeed, has, kindness, plansFor, choosePlan, tillyCost, planSpies, seatsLeft, warned, question, answer, reply, FEATURES, byId, newRun, nextNight, retryNight, decide, validRun, rating,
+  return { NIGHTS, MAX_SUSPICION, LEVELS, DECREES, PLAN, SPIES, SEATS, ASKERS, PEOPLE, PLANS, QUESTIONS, CROWD, DEEDS, pendingDeed, doDeed, has, kindness, plansFor, choosePlan, tillyCost, planSpies, seatsLeft, seatCost, warned, question, answer, reply, FEATURES, byId, newRun, nextNight, retryNight, decide, validRun, rating,
     decreesOf, tonight, friendsTonight, toadOf, brokenBy, describe, compare, papersWords, honest, headOf, fieldsFor, papersFor, PAGES, lessons, taught, known, tipMatches, tipParts, mismatches };
 });

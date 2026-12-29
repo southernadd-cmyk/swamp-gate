@@ -261,4 +261,7 @@ body.title #game-name { visibility: hidden; }   /* the big title is already ther
   body.playing #choices#choices { gap: 7px; }
   html body.playing .btn:nth-child(n) { padding-inline: 2px; }
 }
+/* What a seat costs, on a phone: the cost and the choices. The rules and the note are one press back, at the gate. */
+@media (max-width: 560px), (max-height: 420px) { body.weighing :is(#decrees, #tip) { display: none; } }
+@media (max-width: 1100px) { html.large-text body.weighing #decrees { display: none; } }
 @media (forced-colors: active) { .btn, section, #body, #cards figure { border: 3px solid !important; } .ico { display: none; } }
