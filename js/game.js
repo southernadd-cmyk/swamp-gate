@@ -79,6 +79,8 @@
     for (const el of document.querySelectorAll('.scan-hi, .scan-paused')) el.classList.remove('scan-hi', 'scan-paused');
     const item = s.items[s.index];
     if (item) { item.el.classList.add('scan-hi'); if (s.braked) item.el.classList.add('scan-paused'); }
+    // On a small screen the page can be taller than the window: keep the highlight in view.
+    if (item && item.el.scrollIntoView) item.el.scrollIntoView({ block: 'nearest' });
     $('scan-status').textContent = item ? item.label : s.parked ? 'Parked. Press your switch to start scanning.' : scan.mode === 'auto' ? 'Scanning' : 'Press your Next switch to scan';
   }
 
