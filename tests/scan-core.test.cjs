@@ -216,6 +216,16 @@ test('a redraw keeps the same choice by id, and clears to the blank if it has go
   assert.equal(r.s.state.index, -1);
 });
 
+test('a redraw can rest on the blank stop, where a double press does nothing', () => {
+  const r = rig();
+  r.s.open(r.items(3), { keepId: 'c2' });
+  r.s.update(r.items(3), { focusId: '' });
+  r.press('Enter'); r.press('Enter');
+  assert.deepEqual(r.chosen, []);
+  r.press('Space'); r.press('Enter');
+  assert.deepEqual(r.chosen, ['c0']);
+});
+
 test('Back opens the parent screen on the choice that led away from it', () => {
   const r = rig();
   r.s.open(r.items(4), { keepId: 'c2' });

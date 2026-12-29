@@ -445,10 +445,11 @@
         { id: 'in', label: admit, act: () => decide(true) },
         { id: 'out', label: 'Turn away', act: () => decide(false) },
         { id: 'look', label: 'Look closely', act: () => {
-          const manual = scan.mode === 'manual';
+          // Two switches: rest on the blank stop ('' matches no choice). A double press then does
+          // nothing, and one Next reaches the decision.
           looked = true;
-          showPlay({ redraw: true, keepId: manual ? 'in' : 'look' });
-          speakHeld(lookWords() + (manual ? ' ' + admit + '.' : ''));
+          showPlay({ redraw: true, keepId: scan.mode === 'manual' ? '' : 'look' });
+          speakHeld(lookWords());
         } },
         { id: 'compare', label: 'Compare types', act: () => showCompare(() => showPlay({ keepId: 'compare', keepLook: true })) },
         { id: 'rules', label: 'Hear the rules', act: () => speakHeld(nightWords() + '. ' + rulesWords() + ' ' + tipWords() + ' Suspicion ' + run.suspicion + ' of ' + R.MAX_SUSPICION + '.') },
