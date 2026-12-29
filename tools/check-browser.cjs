@@ -57,7 +57,7 @@ const playGames = ({ level, games }) => (async () => {
         if (n % 9 === 0) { btn('Compare types').click(); check(); for (let i = 0; i < 6; i++) { btn('Next: ').click(); check(); } btn('Back').click(); if (!playing()) note('Compare did not return to the gate', 1); }
         const r = JSON.parse(localStorage.getItem('swamp-gate-run')), e = GateRules.tonight(r);
         const good = e.role === 'friend' || !GateRules.brokenBy(e, GateRules.decreesOf(r)).length;
-        ((Math.random() < .88 ? good : !good) ? btn('Let through') || btn('Give a seat') : btn('Turn away')).click();
+        ((Math.random() < .88 ? good : !good) ? btn('Let through') || btn('Give a seat') : btn('Turn away')).click(); if (btn('Give the seat')) { check(); btn('Give the seat').click(); }
       } else {
         check();
         const r = JSON.parse(localStorage.getItem('swamp-gate-run') || 'null'), title = document.getElementById('screen-title').textContent;
@@ -155,11 +155,30 @@ const playTo = async (page, level, until) => { await page.evaluate(({ level, unt
       await tap('Space'); await tap('Enter'); ok(/Kinds of hat/.test(await title()), 'second lesson is ' + await title());
       await tap('Space'); await tap('Enter'); ok(/^Night 1/.test(await title()), 'level did not start: ' + await title());
       await tap('Space'); await tap('Enter'); ok(/^Night 1 of 7 · Toad 1/.test(await title()), 'gate did not open');
-      await tap('Space', 3); await tap('Enter'); ok(/toad|robot|skeleton/i.test(await page.textContent('#status')), 'Look closely said nothing');
-      ok(await hi() === 'Look closely', 'highlight moved after Look closely');
-      await tap('Space', 5); ok(await hi() === 'Let through', 'loop gave ' + await hi()); await tap('Enter'); ok(/^Night 1 of 7 · Toad 2/.test(await title()), 'choice was not taken');
-      ok(await hi() === 'Press your Next switch to scan', 'next toad did not open at the blank stop');
+      ok(await hi() === 'Look closely', 'the gate opens on ' + await hi()); await tap('Enter'); ok(/toad|robot|skeleton/i.test(await page.textContent('#status')), 'Look closely said nothing');
+      ok(await hi() === 'Press your Next switch to scan', 'Look closely did not rest on the blank stop: ' + await hi());
+      await tap('Space'); ok(await hi() === 'Let through', 'loop gave ' + await hi()); await tap('Enter'); ok(/^Night 1 of 7 · Toad 2/.test(await title()), 'choice was not taken');
+      ok(await hi() === 'Look closely', 'next toad opened on ' + await hi());
       await page.reload(); await tap('Space'); ok(/^Continue/.test(await hi()), 'no saved game after reload'); await tap('Enter'); ok(/^Night 1 of 7 · Toad 2/.test(await title()), 'save did not resume');
+    });
+    // What a seat costs is shown first. Repeated presses never give one, and a friend and a spy read the same.
+    for (const mode of ['auto', 'manual']) job('seat cost ' + mode, async () => {
+      const page = await open(browser, [1280, 720], { 'swamp-gate-prefs': JSON.stringify({ voice: { enabled: false }, scan: { mode, seconds: 1 } }) }), title = () => page.textContent('h1'), hi = () => page.textContent('#scan-status');
+      const saved = () => page.evaluate(() => { const r = JSON.parse(localStorage.getItem('swamp-gate-run')); return [r.index, r.left, r.crew.length, r.suspicion].join(); });
+      const at = async role => { await page.evaluate(role => { const R = GateRules; for (let seed = 1; seed < 60; seed++) { const r = R.newRun('standard', seed); while (r.night < 5) R.nextNight(r); const i = r.queue.findIndex(e => e.role === role); if (i < 1) continue;
+        Object.assign(r, { phase: 'play', index: i, suspicion: 2, told: 5, deeds: { nettle: 'no' } }); localStorage.setItem('swamp-gate-run', JSON.stringify(r)); return; } }, role); await page.reload(); await press(page, 'Continue'); };
+      const to = async label => { for (let i = 0; i < 60; i++) { if (await hi() === label) return; if (mode === 'manual') await page.keyboard.press('Space', { delay: 20 }); await page.waitForTimeout(100); } failures.push(`seat cost ${mode}: never reached ${label}`); };
+      const select = async () => { await page.keyboard.press('Enter', { delay: 20 }); await page.waitForTimeout(120); };
+      await at('friend'); const before = await saved(), body = () => page.textContent('#body');
+      await to('Give a seat'); await select(); ok(await title() === 'Give this toad a seat?', 'no seat cost: ' + await title()); ok(await saved() === before, 'asking about a seat gave it');
+      const words = await body(); ok(/six seats left\. Giving one away leaves five\. One new toad will ask on later nights\./.test(words) && /goes from 2 to 3 of 5/.test(words) && /spy, it goes from 2 to 4/.test(words), 'seat cost says ' + words);
+      if (shots) await page.screenshot({ path: path.join(shots, 'seat-' + mode + '.png') });
+      for (let i = 0; i < 5; i++) await page.keyboard.press('Enter', { delay: 10 });
+      ok(await saved() === before, `${mode}: repeated presses gave a seat`);
+      if (await title() === 'Give this toad a seat?') await press(page, 'Go back'); await press(page, 'Give a seat');
+      await press(page, 'Menu', 'Resume'); ok(await title() === 'Give this toad a seat?', 'Resume went to ' + await title()); await to('Give the seat'); await select();
+      const [i, left, crew, suspicion] = (await saved()).split(',').map(Number), was = before.split(',').map(Number); ok(i === was[0] + 1 && left === 1 && crew === 1 && suspicion === 3, 'giving the seat saved ' + [i, left, crew, suspicion]);
+      await at('spy'); await press(page, 'Give a seat'); ok(await body() === words, 'a spy reads differently: ' + await body());
     });
     job('one switch in the hub', async () => {
       const page = await open(browser, [1280, 720], {}); await night(page, 'standard', 6);
@@ -189,7 +208,7 @@ const playTo = async (page, level, until) => { await page.evaluate(({ level, unt
     });
     job('papers', async () => {
       const page = await open(browser, [1280, 720], {}); await night(page, 'standard', 1); await page.reload(); await page.click('.btn:has-text("Continue")');
-      while (await page.evaluate(() => document.body.classList.contains('playing'))) await page.evaluate(() => { const r = JSON.parse(localStorage.getItem('swamp-gate-run')), e = GateRules.tonight(r), good = e.role === 'friend' || !GateRules.brokenBy(e, GateRules.decreesOf(r)).length; [...document.querySelectorAll('.btn')].find(b => good ? /^(Let through|Give a seat)/.test(b.textContent) : b.textContent === 'Turn away').click(); });
+      while (await page.evaluate(() => document.body.classList.contains('playing'))) await page.evaluate(() => { const r = JSON.parse(localStorage.getItem('swamp-gate-run')), e = GateRules.tonight(r), good = e.role === 'friend' || !GateRules.brokenBy(e, GateRules.decreesOf(r)).length; [...document.querySelectorAll('.btn')].find(b => good ? /^(Let through|Give a seat)/.test(b.textContent) : b.textContent === 'Turn away').click(); const give = [...document.querySelectorAll('.btn')].find(b => b.textContent === 'Give the seat'); if (give) give.click(); });
       await press(page, 'Next night', 'Skip', 'Next', 'I will decide'); ok(/check papers/.test(await page.textContent('h1')), 'night two does not teach papers');
       if (shots) await page.screenshot({ path: path.join(shots, 'lesson-papers.png') });
       await press(page, 'On to night 2', 'Open the gate');

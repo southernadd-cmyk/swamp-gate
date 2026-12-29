@@ -88,3 +88,19 @@ test('the early nights have a real mix of hats', () => {
 test('nobody can save everybody in one game, on any level', () => {
   for (const [level, most] of [['gentle', 10], ['standard', 8], ['tricky', 7]]) for (let s = 0; s < 40; s++) { const n = play(level, s).run.crew.length; assert.ok(n <= most, level + ' ' + s + ' saved ' + n); }
 });
+
+test('the cost shown before a seat is given is the cost that is paid, and does not tell a spy from a friend', () => {
+  const { play, R } = require('./play.cjs'); let friends = 0, spies = 0;
+  for (const level of R.LEVELS) for (let seed = 0; seed < 40; seed++) play(level, seed, { gate: run => {
+    const e = R.tonight(run), cost = R.seatCost(run), broken = R.brokenBy(e, R.decreesOf(run)).length;
+    assert.equal(!!cost, !!e.role && run.night < R.NIGHTS && R.seatsLeft(run) > 0);
+    if (!cost) return !broken;
+    const other = JSON.parse(JSON.stringify(run)); other.queue[other.index].role = e.role === 'spy' ? 'friend' : 'spy';
+    assert.deepEqual(R.seatCost(other), cost);
+    const after = JSON.parse(JSON.stringify(run)); R.decide(after, true);
+    if (e.role === 'friend') { friends++; assert.equal(R.seatsLeft(after), cost.after); assert.equal(after.suspicion, broken ? cost.friend : run.suspicion); }
+    else { spies++; assert.ok(cost.spies); assert.equal(R.seatsLeft(after), cost.left); assert.equal(after.suspicion, cost.spy); }
+    return e.role === 'friend' && (seed % 2 === 0 || run.night > 3); // Half the stories keep seats for the nights when spies come.
+  } });
+  assert.ok(friends > 200 && spies > 50, friends + ' friends, ' + spies + ' spies');
+});
