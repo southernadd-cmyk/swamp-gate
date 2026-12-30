@@ -1,8 +1,32 @@
 # The Swamp Gate
 
-A story and deduction game for one or two switches. King Gremplin has locked your sister in his tower. Guard his gate, check toadz against his rules, and choose who gets a seat in the escape boat. No time limits: the challenge comes from who to give a seat to, and what it costs. One boat leaves on the seventh night, with fewer seats than the eleven toadz who ask, and the number only goes down as they are filled. No one game can save everybody: the long goal is a happy ending for all 12 (Tilly and 11 toadz) over several games.
+A story and deduction game for one or two switches. King Gremplin has locked your sister Tilly in his tower. Guard his gate, check toadz against his rules, and decide who gets a seat in the escape boat. The boat leaves on the seventh night: every person you help or leave behind has consequences. No time limits; nobody can save everybody in one game, so the long-term goal is a happy ending for all 12 characters over several games.
 
-- Play: https://southernadd-cmyk.github.io/swamp-gate/
+[Play The Swamp Gate](https://southernadd-cmyk.github.io/swamp-gate/) · Play through the [Switch Game Hub](https://southernadd-cmyk.github.io/switch/) for individual local player progress and optional achievements. In development.
+
+## How to play
+
+- Inspect each visitor, compare their appearance and papers with the current gate rules, and let them in or turn them away.
+- Read the secret note, recognise genuine requests for passage and watch out for spies. Mistakes and risky choices add suspicion; good gate work lowers it. At five suspicion, retry the night.
+- Decide which refugees can help with the rescue and balance a limited number of seats against future requests. Answer the Henchman's questions using the gate log, then plan Tilly's rescue.
+- Choose Gentle (eight initial boat seats and fewer rules), Standard (six) or Tricky (five, more spies and questions). The story is the same at each difficulty. Collect five lanterns and discover 26 ending outcomes; saved happy endings accumulate across runs.
+
+## Switch access and saves
+
+| Mode | Controls |
+| --- | --- |
+| One switch / Auto scan | Wait for the highlight, then press your switch to choose. Use a switch configured as Select. |
+| Two switches | Next switch moves the highlight; Select switch chooses. |
+| Pointer or touch | Click or tap a choice. |
+
+Use Settings to change automatic/manual scanning, scan speed, speech and voice. **Look closely** describes a visitor, **Compare types** repeats examples, and **Read this page** repeats the instructions; access options include describing every toad, marking broken rules, larger text, high contrast and plain lettering. The game also receives supported scan, speech, high-contrast, text-size and reduced-motion preferences from the Hub. Hub calibration should use the Select role for single-switch play.
+
+Progress is saved after each toad. Use Menu → Exit game to return to the Hub; choose Continue later. Hub launches use individual profile namespaces for runs, achievements-related best results and game preferences; standalone saves remain separate. These are local browser saves, not online accounts, and clearing browser storage can remove progress. The [Hub accessibility guide](https://github.com/southernadd-cmyk/switch/blob/main/accessibility.md) explains the shared control and save conventions. Browser tests use keyboard-equivalent switch presses; this documentation update does not establish physical-device access or WCAG conformance.
+
+The Hub maintainer reported testing the versions then listed on 23 December 2026 with a Pretorian SimplyWorks Switch Set in Chrome on Windows 11, in both one- and two-switch use. See the [dated Hub hardware report](https://github.com/southernadd-cmyk/switch/blob/main/accessibility.md#evidence-available). This does not certify later versions.
+
+## Development
+
 - Play locally: `node tools/serve.cjs 8151`, then open http://localhost:8151
 - Test: `npm test`
 - `js/rules.js` holds all the rules and has no screen code. Nights, rules and spies are the `PLAN`, `LENGTH` and `SPIES` tables; the boat, crew, questions and rescue are `ASKERS`, `PEOPLE`, `SEATS`, `QUESTIONS` and `PLANS`. New rules get a comparison page through `PAGE_FOR`.
