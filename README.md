@@ -1,6 +1,6 @@
 # The Swamp Gate
 
-A story and deduction game for one or two switches. King Gremplin has locked your sister Tilly in his tower. Guard his gate, check toadz against his rules, and decide who gets a seat in the escape boat. The boat leaves on the seventh night: every person you help or leave behind has consequences. No time limits; nobody can save everybody in one game, so the long-term goal is a happy ending for all 12 characters over several games.
+A story and deduction game for one or two switches. King Gremplin has locked your sister Tilly in his tower. Guard his gate, check toadz against his rules, and decide who gets a seat in the escape boat. The King's crocodiles patrol the river, so the escape boat is disguised as a log. It leaves on the seventh night: every person you help or leave behind has consequences. No time limits; nobody can save everybody in one game, so the long-term goal is a happy ending for all 12 characters over several games.
 
 [Play The Swamp Gate](https://southernadd-cmyk.github.io/swamp-gate/) · Play through the [Switch Game Hub](https://southernadd-cmyk.github.io/switch/) for individual local player progress and optional achievements. In development.
 
@@ -9,6 +9,7 @@ A story and deduction game for one or two switches. King Gremplin has locked you
 - Inspect each visitor, compare their appearance and papers with the current gate rules, and let them in or turn them away.
 - Read the secret note, recognise genuine requests for passage and watch out for spies. Mistakes and risky choices add suspicion; good gate work lowers it. At five suspicion, retry the night.
 - Decide which refugees can help with the rescue and balance a limited number of seats against future requests. Answer the Henchman's questions using the gate log, then plan Tilly's rescue.
+- From Happy endings, optionally choose an intention for a still-waiting character before a new game. The known note and whispered requests remind you of your intention without identifying the visitor or changing any rule.
 - Choose Gentle (eight initial boat seats and fewer rules), Standard (six) or Tricky (five, more spies and questions). The story is the same at each difficulty. Collect five lanterns and discover 26 ending outcomes; saved happy endings accumulate across runs.
 
 ## Switch access and saves
