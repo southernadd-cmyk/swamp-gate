@@ -265,3 +265,12 @@ body.title #game-name { visibility: hidden; }   /* the big title is already ther
 @media (max-width: 560px), (max-height: 420px) { body.weighing :is(#decrees, #tip) { display: none; } }
 @media (max-width: 1100px) { html.large-text body.weighing #decrees { display: none; } }
 @media (forced-colors: active) { .btn, section, #body, #cards figure { border: 3px solid !important; } .ico { display: none; } }
+
+/* Compact portrait gate controls keep the normal-text note and all six choices
+   visible without reducing the toad illustration or the selected text size. */
+@media (max-width: 560px) and (min-height: 740px) {
+  html:not(.large-text) body.playing #screen { gap: 6px; }
+  html:not(.large-text) body.playing #info { gap: 6px; }
+  html:not(.large-text) body.playing #choices { gap: 8px; }
+  html:not(.large-text) body.playing #choices .btn { min-height: 56px; padding-block: .2em; gap: 2px; }
+}

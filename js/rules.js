@@ -201,8 +201,9 @@
   // ── A game ────────────────────────────────────────────────
   // run.phase: 'plan' (last night only) | 'intro' | 'play' | 'questions' | 'offer' | 'night-over' | 'caught' | 'end'
   // crew: who is safe, as {who, toad}. missed: who was left behind, with the night they try again.
-  function newRun(level, seed) {
+  function newRun(level, seed, intention = null) {
     const run = { v: 4, level, seed: seed >>> 0, night: 0, index: 0, suspicion: 0, streak: 0, crew: [], missed: [], used: [], queue: [], log: [], asked: [], named: null, plan: null, tilly: false, left: 0, phase: 'intro', start: null, right: 0, slips: 0, doubted: 0, wasted: 0, deeds: {} };
+    if (typeof intention === 'string' && Object.hasOwn(PEOPLE, intention)) run.intention = intention;
     nextNight(run);
     return run;
   }
@@ -254,6 +255,15 @@
   const decreesOf = run => PLAN[run.level][run.night - 1];
   const tonight = run => run.queue[run.index];
   const friendsTonight = run => run.queue.filter(e => e.role === 'friend');
+  // An intention is only a bookmark for the public note. Do not match a
+  // visitor's hidden identity, position or appearance against the note here.
+  const intentionWaiting = run => typeof run.intention === 'string' && Object.hasOwn(PEOPLE, run.intention) &&
+    friendsTonight(run).some(f => f.who === run.intention && run.queue.indexOf(f) >= run.index) ? run.intention : null;
+  const intentionCue = run => {
+    const who = intentionWaiting(run);
+    // Both friends and spies whisper; the same reminder is shown for either.
+    return who && tonight(run)?.role ? 'Intention: ' + PEOPLE[who].name + '.' : '';
+  };
   const seatsLeft = run => run.seats - run.left;
   const warned = run => { const e = tonight(run); return !!e && e.role === 'spy' && has(run, 'lookout'); };
 
@@ -400,5 +410,5 @@
   }
 
   return { NIGHTS, MAX_SUSPICION, LEVELS, DECREES, PLAN, SPIES, SEATS, ASKERS, PEOPLE, PLANS, QUESTIONS, CROWD, DEEDS, pendingDeed, doDeed, has, kindness, plansFor, choosePlan, tillyCost, planSpies, seatsLeft, seatCost, warned, question, answer, reply, FEATURES, byId, newRun, nextNight, retryNight, decide, validRun, rating,
-    decreesOf, tonight, friendsTonight, toadOf, brokenBy, describe, compare, papersWords, honest, headOf, fieldsFor, papersFor, PAGES, lessons, taught, known, tipMatches, tipParts, mismatches };
+    decreesOf, tonight, friendsTonight, intentionWaiting, intentionCue, toadOf, brokenBy, describe, compare, papersWords, honest, headOf, fieldsFor, papersFor, PAGES, lessons, taught, known, tipMatches, tipParts, mismatches };
 });

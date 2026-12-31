@@ -145,7 +145,7 @@
     $('decrees').hidden = false; $('decrees').replaceChildren(el('h2', 'The king\'s rules'), ol);
     const asking = R.friendsTonight(run), waiting = asking.filter(f => run.queue.indexOf(f) >= run.index), friends = asking.length > 3 ? waiting : asking, ul = el('ul'), last = run.night === R.NIGHTS;
     for (const f of friends) {
-      const li = el('li', (last ? 'Tilly' : R.PEOPLE[f.who].name + ' (' + S.PEOPLE[f.who].job + ')') + ': ' + f.tip.text + doneWords(f)), t = R.byId.get(f.toad), sw = t.kind === 'toad' && !t.hood ? swatch(t) : null;  // a hood hides the toad's own colour
+      const li = el('li', (R.intentionWaiting(run) === f.who ? 'Aim: ' : '') + (last ? 'Tilly' : R.PEOPLE[f.who].name + ' (' + S.PEOPLE[f.who].job + ')') + ': ' + f.tip.text + doneWords(f)), t = R.byId.get(f.toad), sw = t.kind === 'toad' && !t.hood ? swatch(t) : null;  // a hood hides the toad's own colour
       if (sw) li.append(' ', sw);
       ul.append(li);
     }
@@ -280,13 +280,14 @@
     if (rated.length) paras.push({ text: 'Best rating out of 5: ' + rated.map(l => LEVEL_NAMES[l] + ' ' + best.ratings[l]).join(', ') + '.', className: 'note' });
     show({ title: 'The Swamp Gate', paragraphs: paras, choices, keepId, say: 'The Swamp Gate. Main menu.' });
   }
-  function showLevel() {
-    const go = level => () => { run = R.newRun(level, Math.floor(Math.random() * 2 ** 32)); saveRun(); backTo = null; startNight(); };
+  function showLevel(intention = null, back = () => showMain('new')) {
+    const target = typeof intention === 'string' && Object.hasOwn(R.PEOPLE, intention) ? intention : null;
+    const go = level => () => { run = R.newRun(level, Math.floor(Math.random() * 2 ** 32), target); saveRun(); backTo = null; startNight(); };
     show({
-      title: 'Choose a level', say: 'Choose a level.',
-      paragraphs: ['Gentle: eight seats in the boat. One or two rules, and Look closely marks what is wrong.', 'Standard: six seats. More rules, and a few spies.', 'Tricky: five seats. More rules at once, more spies and more questions.', 'The story is the same on every level, and there are no time limits.']
-        .concat(run && !(run.phase === 'end' && run.tilly) ? [{ text: 'A new game replaces your saved game.', className: 'note' }] : []),
-      choices: [...R.LEVELS.map(l => ({ id: l, label: LEVEL_NAMES[l], act: go(l) })), { id: 'back', label: 'Back', act: () => showMain('new') }],
+      title: 'Choose a level', say: 'Choose a level.' + (target ? ' Intention: aim for a happy ending for ' + R.PEOPLE[target].name + '.' : ''),
+      paragraphs: (target ? ['Gentle: eight seats, fewer rules, Look closely marks errors. Standard: six seats, more rules and spies. Tricky: five seats, most rules, spies and questions.', 'Intention: ' + R.PEOPLE[target].name + '. Same story; no time limits. Your choices are still yours.'] :
+        ['Gentle: eight seats in the boat. One or two rules, and Look closely marks what is wrong.', 'Standard: six seats. More rules, and a few spies.', 'Tricky: five seats. More rules at once, more spies and more questions.', 'The story is the same on every level, and there are no time limits.']).concat(run && !(run.phase === 'end' && run.tilly) ? [{ text: 'A new game replaces your saved game.', className: 'note' }] : []),
+      choices: [...R.LEVELS.map(l => ({ id: l, label: LEVEL_NAMES[l], act: go(l) })), { id: 'back', label: 'Back', act: back }],
     });
   }
   function showCredits() {
@@ -359,7 +360,7 @@
     const title = last ? 'Tilly\'s disguise' : part ? 'Who else wants a seat' : 'Who wants a seat', first = run.night === 1;
     const paras = last ? ['Tonight Tilly will look like ' + friends[0].tip.text + '. ' + (R.planSpies(run.level, run.plan) ? 'Watch for spies: they will not fit this.' : 'There are no spies tonight.'), S.PLANS[run.plan].text, 'Letting her through will add ' + R.tillyCost(run) + ' to suspicion.']
       : ['The boat has ' + seatWords(run.seats) + (first ? '.' : ' left.') + (!run.seats ? ' Nobody else can go.' : friends.length > run.seats ? ' Not everyone can go.' : '') + (run.night === R.NIGHTS - 1 && run.seats ? ' This is the last night to fill ' + (run.seats === 1 ? 'it.' : 'them.') : '')].slice(part ? 1 : 0).concat(friends.slice(part * 3, part * 3 + 3).map(f =>
-        R.PEOPLE[f.who].name + (f.again ? ' is back, and will not get another chance. ' : ': ' + S.PEOPLE[f.who].job + '. ') + S.PEOPLE[f.who].plea + ' Look for ' + f.tip.text + '.')).concat(first ? ['Giving somebody a seat breaks the king\'s rules, so it adds 1 to suspicion. Good work at the gate brings it down again.'] : []);
+        R.PEOPLE[f.who].name + (R.intentionWaiting(run) === f.who ? ' (your intention)' : '') + (f.again ? ' is back, and will not get another chance. ' : ': ' + S.PEOPLE[f.who].job + '. ') + S.PEOPLE[f.who].plea + ' Look for ' + f.tip.text + '.')).concat(first ? ['Giving somebody a seat breaks the king\'s rules, so it adds 1 to suspicion. Good work at the gate brings it down again.'] : []);
     const more = friends.length > part * 3 + 3;
     const read = title + '. ' + paras.join(' ');
     if (first) { scene.night(1); scene.show(sprite(friends[0].toad)); }   // nobody has met the Adventurer yet
@@ -390,7 +391,7 @@
   const rulesWords = () => 'The king\'s rules. ' + R.decreesOf(run).map(d => R.DECREES[d].text).join(' ');
   function tipWords() {
     const left = R.friendsTonight(run).filter(f => run.queue.indexOf(f) >= run.index);
-    const who = left.map(f => R.PEOPLE[f.who].name + ', ' + f.tip.text).join('; and ');
+    const who = left.map(f => R.PEOPLE[f.who].name + (R.intentionWaiting(run) === f.who ? ', your intention' : '') + ', ' + f.tip.text).join('; and ');
     if (run.night === R.NIGHTS) return left.length ? 'Watch for ' + who + '.' : '';
     return 'The boat has ' + seatWords(R.seatsLeft(run)) + ' left. ' + (left.length ? 'Still to come: ' + who + '.' : 'Nobody else is asking tonight.');
   }
@@ -422,7 +423,7 @@
   const warning = () => R.warned(run) ? ' Dot signals from the reeds: that one is a spy!' : '';
   function toadWords() {
     const e = R.tonight(run);
-    return 'Toad ' + (run.index + 1) + ' of ' + run.queue.length + '.' + (e.role ? ' They whisper: ' + claim().replace(/[“”]/g, '') : '') + warning() + (help.describe ? ' ' + lookWords() : '');
+    return 'Toad ' + (run.index + 1) + ' of ' + run.queue.length + '.' + (e.role ? ' They whisper: ' + claim().replace(/[“”]/g, '') : '') + warning() + (R.intentionCue(run) ? ' ' + R.intentionCue(run) : '') + (help.describe ? ' ' + lookWords() : '');
   }
   function lookWords() {
     const e = R.tonight(run), broken = R.brokenBy(e, R.decreesOf(run));
@@ -434,7 +435,7 @@
     if (!redraw && !keepLook) looked = help.describe;
     const e = R.tonight(run);
     scene.night(run.night); scene.show(sprite(e.toad), leaving, true);
-    const status = looked ? seenWords() : e.role ? claim() + warning() : '';
+    const status = [looked ? seenWords() : e.role ? claim() + warning() : '', R.intentionCue(run)].filter(Boolean).join(' ');
     // Begin manual inspection on a reversible action, never an admission.
     // Automatic description users already have the evidence on arrival.
     if (!redraw && !keepId && !looked && scan.mode === 'manual') {
@@ -453,7 +454,7 @@
           // nothing, and one Next reaches the decision.
           looked = true;
           showPlay({ redraw: true, keepId: scan.mode === 'manual' ? '' : 'look' });
-          speakHeld(lookWords());
+          speakHeld([lookWords(), R.intentionCue(run)].filter(Boolean).join(' '));
         } },
         { id: 'compare', label: 'Compare types', act: () => showCompare(() => showPlay({ keepId: 'compare', keepLook: true })) },
         { id: 'rules', label: 'Hear the rules', act: () => speakHeld(nightWords() + '. ' + rulesWords() + ' ' + tipWords() + ' Suspicion ' + run.suspicion + ' of ' + R.MAX_SUSPICION + '.') },
@@ -611,9 +612,19 @@
     const lastPage = { id: 'lastpage', label: 'The last page', act: () => tell(E.EVERYONE, 0, () => showHappy(back)) };
     show({
       title, portrait: no.length ? 'adventurer' : 'tilly', paragraphs: paras, say: read,
-      choices: (no.length ? [] : [lastPage]).concat(back ? [{ id: 'back', label: 'Back', act: back }] : [{ id: 'new', label: 'New game', act: showLevel }],
+      choices: (no.length ? [{ id: 'intention', label: 'Choose an intention', act: () => showIntention(back) }] : [lastPage]).concat(back ? [{ id: 'back', label: 'Back', act: back }] : [{ id: 'new', label: 'New game', act: showLevel }],
         { id: 'read', label: 'Read this again', act: () => speakHeld(read) }, back ? [] : [{ id: 'main', label: 'Main menu', act: () => { endRun(); showMain(); } }]),
     });
+  }
+  function showIntention(back, page = 0) {
+    const missing = ALL12.filter(w => !had().includes(w)), count = 3, pages = Math.max(1, Math.ceil(missing.length / count));
+    page = Math.max(0, Math.min(page, pages - 1));
+    const visible = missing.slice(page * count, (page + 1) * count);
+    const text = 'Choose one toad you want to have a happy ending in your next game. This is a reminder, not a rule. Page ' + (page + 1) + ' of ' + pages + '.';
+    show({ title: 'Choose an intention', portrait: 'adventurer', paragraphs: [text], say: text,
+      choices: visible.map(w => ({ id: 'target-' + w, label: R.PEOPLE[w].name, act: () => showLevel(w, () => showIntention(back, page)) })).concat(
+        pages > 1 ? [{ id: 'next', label: 'Next page', act: () => showIntention(back, (page + 1) % pages) }] : [],
+        [{ id: 'back', label: 'Back', act: () => showHappy(back) }]) });
   }
   const endRun = () => { if (run && run.tilly) { run = null; saveRun(); } };
 
@@ -677,7 +688,7 @@
   // ── How to play ───────────────────────────────────────────
   const HOW = [
     ['The gate', ['Toadz come to the gate one at a time. Look at the toad, then read the king\'s rules.', 'If the toad breaks a rule, turn it away. If not, let it through. Take as long as you like.']],
-    ['The boat', ['A boat is hidden in the reeds, just past the gate. It leaves on the seventh night, and it can only go once. Some toadz whisper to you, because they need a seat in it. Your note says who they are, why they need it, and what they look like.', 'They break the king\'s rules, so letting one through adds 1 to suspicion. The boat starts with eight seats on Gentle, six on Standard and five on Tricky. Eleven toadz will ask, so each seat you fill is one fewer for somebody later. You see what a seat costs before you give it.']],
+    ['The boat', ['The king’s crocodiles patrol the river. A boat disguised as a log is hidden past the gate; it leaves once, on the seventh night. Your note says who wants a seat, why, and what they look like.', 'They break the king\'s rules, so letting one through adds 1 to suspicion. The boat starts with eight seats on Gentle, six on Standard and five on Tricky. Eleven toadz will ask, so each seat you fill is one fewer for somebody later. You see what a seat costs before you give it.']],
     ['Your crew', ['Some of the toadz you save have a job, such as a boat builder or a locksmith. They help on later nights, and with the rescue.', 'Others can offer nothing. Everyone you save, and everyone you do not, changes how the story ends.']],
     ['Suspicion', ['A mistake at the gate adds 1. At 5, the gate shuts and you try the night again.', 'Three right calls in a row take 1 away, or two on Gentle. So good work at the gate buys you room to help.']],
     ['The Henchman', ['Some nights he asks about a toad you let through. You get three answers, and he checks every fact in them.', 'Look at the toad and the gate log, and choose the answer that is true. A good answer can lower suspicion. A bad one raises it.']],
