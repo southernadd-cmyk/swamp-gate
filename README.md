@@ -47,3 +47,7 @@ A push to `main` runs the tests and publishes the game. The Switch Game Hub list
 ## Licence
 
 The [MIT licence](LICENSE) covers this game's own source code only. The dock goods in `assets/props.png` (CC BY-SA 3.0), the toadz (CC0) and the Lexend font (SIL Open Font License) keep their own licences: see [CREDITS.md](CREDITS.md).
+
+### The guard’s pixel-art booth
+
+The existing pixel-art cast, scenery, fonts and game rules are unchanged. On roomy desktop, the visitor’s window sits beside a wooden notice board holding the king’s rules, the rescue clues, real visitor papers and the inspection log; the actions share a wooden counter with distinct admission/refusal stamps and labelled tools. Smaller and shorter displays put the paper table beneath the window and retain reachable controls. Larger text and high contrast keep the legible presentation, with switch-follow scrolling where necessary. All six decision/inspection actions keep their original order and selected appearance; scanning and inspecting do not stamp a decision or change the run. The browser workflow tests the actual documents before and after inspection, comparison/back, text and contrast modes.

@@ -97,6 +97,7 @@
   function show(spec) {
     current = spec;
     document.body.classList.toggle('playing', !!spec.playing);
+    document.body.classList.toggle('marks-on', !!spec.playing && marksOn());
     document.body.classList.toggle('title', spec.title === 'The Swamp Gate');
     $('screen-title').textContent = spec.title;
     document.title = spec.title === 'The Swamp Gate' ? spec.title : spec.title + ' · The Swamp Gate';
@@ -117,13 +118,15 @@
     $('cards').className = spec.cards && spec.cards.length > 5 ? 'two-rows' : '';
     drawNight(spec);
     const items = spec.choices.map(c => {
-      const b = el('button', undefined, 'btn'); b.type = 'button'; b.append(icon(c.id), el('span', c.label));
+      const b = el('button', undefined, 'btn'); b.type = 'button'; b.dataset.action = c.id; b.append(icon(c.id), el('span', c.label));
       b.addEventListener('click', () => { scanner.stop(); c.act(); });
       return { id: c.id, label: c.label, speak: c.speak, el: b, activate: () => c.act() };
     });
     $('choices').replaceChildren(...items.map(i => i.el));
     $('choices').classList.toggle('many', !spec.playing && !spec.portrait && items.length > 6);
     if (spec.status !== undefined || !spec.redraw) $('status').textContent = spec.status || '';
+    // Fit the picture to the newly laid-out screen before focus can scroll it.
+    if (!spec.portrait && !spec.cards) scene.fit();
     if (spec.redraw) scanner.update(items, { focusId: spec.keepId ?? null, say: spec.say ?? null });
     else {
       if (document.activeElement !== $('screen-title')) $('screen-title').focus({ preventScroll: true });
@@ -461,7 +464,6 @@
         { id: 'menu', label: 'Menu', act: () => showPause() },
       ],
     });
-    scene.fit();   // now that the page is laid out
   }
   // A seat cannot be taken back, so what it costs is shown before it is given. Go back is first, so that a
   // double press never gives a seat.
