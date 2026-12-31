@@ -208,7 +208,7 @@ body.title #game-name { visibility: hidden; }   /* the big title is already ther
 /* Small screen, large text, and a full note: a little less space between lines. */
 @media (min-width: 761px) and (max-width: 1100px) { html.large-text body.playing #info section { line-height: 1.22; } }
 /* A phone held sideways: the picture beside the words, and the choices always on screen under both. */
-@media (min-width: 561px) and (max-height: 420px) {
+@media (min-width: 561px) and (max-height: 480px) {
   :root { --base: 13px; }
   html.large-text { --base: 15px; }
   html, body, #app { height: auto; }
@@ -252,7 +252,7 @@ body.title #game-name { visibility: hidden; }   /* the big title is already ther
   .btn, html.pixel .btn:nth-child(n), html.pixel body.playing .btn:nth-child(n), html.pixel body.night .btn:nth-child(n) { min-height: 44px; padding: 5px 6px 9px; }
 }
 /* The smallest sideways phones: the reading font for everything, which is narrower than the game's own lettering. */
-@media (min-width: 561px) and (max-width: 760px) and (max-height: 420px) {
+@media (min-width: 561px) and (max-width: 760px) and (max-height: 480px) {
   html.pixel :is(h1, h2, .btn, #meter, #cards figcaption b), html.pixel body.playing :is(h1, .btn:nth-child(n), #meter), html.pixel body.night .btn:nth-child(n) { font: 700 1rem/1.25 Lexend, sans-serif; }
   html.large-text { --base: 14px; }
   section h2 { margin-bottom: 0; }
@@ -262,7 +262,7 @@ body.title #game-name { visibility: hidden; }   /* the big title is already ther
   html body.playing .btn:nth-child(n) { padding-inline: 2px; }
 }
 /* What a seat costs, on a phone: the cost and the choices. The rules and the note are one press back, at the gate. */
-@media (max-width: 560px), (max-height: 420px) { body.weighing :is(#decrees, #tip) { display: none; } }
+@media (max-width: 560px), (max-height: 480px) { body.weighing :is(#decrees, #tip) { display: none; } }
 @media (max-width: 1100px) { html.large-text body.weighing #decrees { display: none; } }
 @media (forced-colors: active) { .btn, section, #body, #cards figure { border: 3px solid !important; } .ico { display: none; } }
 
@@ -274,3 +274,198 @@ body.title #game-name { visibility: hidden; }   /* the big title is already ther
   html:not(.large-text) body.playing #choices { gap: 8px; }
   html:not(.large-text) body.playing #choices .btn { min-height: 56px; padding-block: .2em; gap: 2px; }
 }
+
+/* ── The guard's booth ───────────────────────────────────────
+   One wooden counter, two actual decision stamps and recognisable tools.
+   Reuse the original hand-drawn pixel tiles, toad viewport and typefaces.
+   The appearance is keyed by the existing action ID, not scan position.
+   None of this decoration is interactive or reveals evidence. */
+html:not(.hc) body.playing #screen {
+  position: relative; isolation: isolate;
+}
+html:not(.hc) body.playing #screen::before {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  inset: auto -5px -3px; height: 105px;
+  background: #432b1b url(../assets/ui/wood.png) 0 0 / 192px;
+  border: 3px solid #91643a; border-bottom: 7px solid #362315;
+  box-shadow: 0 0 0 3px #1c120b, inset 0 3px #a77948;
+}
+html:not(.hc) body.playing #choices {
+  position: relative;
+  background: #4b321e url(../assets/ui/wood.png) 0 0 / 144px;
+  border: 2px solid #81532f;
+  box-shadow: inset 0 2px #af7848, inset 0 -4px #302014, 0 3px #21160e;
+  padding: 7px 8px 8px;
+}
+html:not(.hc) body.playing #choices .btn {
+  border: 2px solid #a17a4e; border-radius: 0; background: #282922;
+  box-shadow: inset 0 2px #5a5037, inset 0 -3px #151c18;
+  color: #fff3cf; padding: .35em .45em .45em;
+}
+html:not(.hc) body.playing #choices .btn:is([data-action="in"],[data-action="out"]) {
+  position: relative; border: 3px solid var(--stamp-edge);
+  background: #eadfb6 url(../assets/ui/paper.png) 0 0 / 96px;
+  color: var(--stamp-ink);
+  box-shadow: inset 0 0 0 3px #b6a26c, inset 0 -5px #b09865, 0 4px #2a1c14;
+  font-weight: 700;
+}
+html:not(.hc) body.playing #choices .btn[data-action="in"] { --stamp-edge: #527e45; --stamp-ink: #183d21; }
+html:not(.hc) body.playing #choices .btn[data-action="out"] { --stamp-edge: #a44232; --stamp-ink: #71291f; }
+html:not(.hc) body.playing #choices .btn:is([data-action="in"],[data-action="out"]) .ico {
+  background-color: #4d3727; outline: 2px solid #b59a68; padding: 0;
+}
+/* The leading tool, stamp and page labels always take the same scan highlight
+   treatment; focus does not stamp a decision or move the visitor. */
+html:not(.hc) body.playing #choices .btn.scan-hi {
+  background: var(--highlight); border-color: #171911; color: #171911;
+  box-shadow: 0 0 0 3px #171911, 0 0 0 6px var(--highlight), inset 0 0 0 3px #fff4d8;
+}
+html:not(.hc) body.playing #choices .btn.scan-paused {
+  box-shadow: 0 0 0 3px #171911, 0 0 0 6px var(--highlight), 0 0 0 9px #172421, 0 0 0 12px var(--highlight);
+}
+html:not(.hc) body.playing #choices .btn.scan-hi .ico { background-color: #291e12; outline: 2px solid #291e12; }
+html:not(.hc) body.playing #choices .btn:active { transform: translateY(2px); }
+html:not(.hc) body.playing #choices .btn:focus-visible { outline: 3px dashed var(--text); outline-offset: 5px; }
+html:not(.hc) body.playing #status:not(:empty) {
+  background: #f2e6bb url(../assets/ui/paper.png) 0 0 / 96px;
+  color: #2b2111; border-left: 5px solid #a5814f;
+  box-shadow: inset 0 -3px #c5ad72, 0 0 0 2px #634932;
+  border-radius: 0;
+}
+/* An actual visitor's document, not a dark dashboard. Keep the existing table,
+   the reserved inspection row and text values; no hidden paper info is added. */
+html:not(.hc) body.playing #papers {
+  position: relative; background: #eadfb6 url(../assets/ui/paper.png) 0 0 / 96px;
+  border-left: 5px solid #c6ad76; border-right: 2px solid #c6ad76;
+  box-shadow: inset 0 -3px #cbb981, 0 0 0 3px #674622, 3px 5px #281910;
+}
+body.playing #papers table { width: 100%; table-layout: auto; }
+body.playing #papers tr + tr { border-top: 1px solid var(--paper-edge); }
+body.playing #papers tr > :first-child { padding-left: 2px; }
+html:not(.hc) body.playing #papers th[scope="col"] { color: #554527; font-weight: 700; }
+html:not(.hc) body.playing #papers td { color: #2b2111; }
+
+/* In the roomy layout the notice board occupies the otherwise-empty right
+   side of the booth. Real documents are pinned beneath the visitor's frame.
+   The counter begins directly below the existing scene, not a row of cards. */
+@media (min-width: 1050px) and (min-height: 600px) {
+  html:not(.hc):not(.large-text) body.playing #screen {
+    grid-template: "scene info" minmax(0, 1fr) "papers info" auto "status status" auto "choices choices" auto / minmax(0, 1.35fr) minmax(0, 1fr);
+    column-gap: 20px; row-gap: 9px;
+  }
+  html:not(.hc):not(.large-text) body.playing #screen::before { height: 25%; }
+  html:not(.hc):not(.large-text) body.playing #info {
+    padding: 10px 13px; align-self: stretch; justify-content: flex-start;
+    background: #3f3021 url(../assets/ui/wood.png) 0 0 / 224px;
+    border: 3px solid #8e633d;
+    box-shadow: 0 0 0 3px #1c120b, inset 0 3px #b3824a, inset 0 -5px #312316;
+  }
+  html:not(.hc):not(.large-text) body.playing #top {
+    padding: 7px 9px 8px; background: #10292b;
+    border: 2px solid #b28b51; box-shadow: inset 0 -3px #0a181b;
+  }
+  html:not(.hc):not(.large-text) body.playing #top h1 { width: 100%; }
+  html:not(.hc):not(.large-text) body.playing #meter { border-top: 1px solid #7b8b70; padding-top: 4px; margin-top: 1px; }
+  html:not(.hc):not(.large-text) body.playing #decrees, html:not(.hc):not(.large-text) body.playing #tip { position: relative; padding-top: 11px; margin-top: 5px; }
+  html:not(.hc):not(.large-text) body.playing #decrees::before, html:not(.hc):not(.large-text) body.playing #tip::before {
+    content: ""; position: absolute; top: 3px; left: 50%; width: 9px; height: 6px;
+    background: #635035; box-shadow: 2px 2px #0004; pointer-events: none;
+  }
+  html:not(.hc):not(.large-text) body.playing #scene {
+    background: #201b16 url(../assets/ui/wood.png) 0 0 / 144px;
+    box-shadow: inset 0 0 0 3px #7a5230, inset 0 0 0 6px #302218;
+  }
+  html:not(.hc):not(.large-text) body.playing #status { margin-bottom: 0; }
+  html.pixel body.playing #choices .btn:is([data-action="in"],[data-action="out"]) { font-size: 22px; line-height: 1.15; }
+  html:not(.hc):not(.large-text) body.playing #choices .btn:not([data-action="in"]):not([data-action="out"]) {
+    flex-direction: row; gap: .42em; justify-content: center;
+  }
+}
+/* Title and story retain the original pixel scenes. Make the action list
+   a carved signboard rather than a heap of separate menu panels. */
+@media (min-width: 1050px) and (min-height: 600px) {
+  html:not(.hc) body.title #choices {
+    padding: 8px 10px; gap: 4px; background: #513620 url(../assets/ui/wood.png) 0 0 / 192px;
+    border: 3px solid #91643b; box-shadow: 0 0 0 3px #1c120b, inset 0 -4px #362316;
+  }
+  html:not(.hc) body.title #choices .btn:not(.scan-hi) {
+    border: 0; box-shadow: none; background: transparent; border-bottom: 2px solid #9e7650;
+  }
+  html:not(.hc) body.title #choices .btn:last-child:not(.scan-hi) { border-bottom: 0; }
+}
+/* Tight devices keep existing layout and reading sizes. The same stamp
+   material and tool labels remain without spending extra vertical space. */
+@media (max-width: 1049px), (max-height: 599px) {
+  html:not(.hc) body.playing #screen::before { display: none; }
+  html:not(.hc) body.playing #choices { padding: 4px; border: 0; box-shadow: none; }
+  html:not(.hc) body.playing #choices .btn { padding: .18em .4em; }
+  html:not(.hc) body.playing #papers { border-width: 0; }
+}
+@media (max-width:560px) and (min-height:740px) {
+  html:not(.hc) body.playing #choices .btn { padding-block: .16em; }
+}
+@media (prefers-reduced-motion:reduce) { html:not(.hc) body.playing #choices .btn:active { transform:none; } }
+@media (forced-colors:active) {
+  html body.playing #screen::before, html body.playing #decrees::before, html body.playing #tip::before { display:none; }
+  html:not(.hc) body.playing #choices .btn.scan-hi { forced-color-adjust:none; background:Highlight; color:HighlightText; border-color:HighlightText!important; box-shadow:none; outline:3px solid HighlightText; outline-offset:-4px; }
+}
+/* With enough real estate, put all of the paperwork within arm's reach on the
+   same work surface. The window is tall and no longer resized when papers
+   appear. A narrower or shorter display retains the stacked paper table. */
+@media (min-width: 1200px) and (min-height: 700px) {
+  html:not(.hc):not(.large-text) body.playing #screen {
+    grid-template: "scene info" auto "scene papers" auto "scene status" minmax(0, 1fr) "choices choices" auto / minmax(0,1.28fr) minmax(0,1fr);
+    row-gap: 9px;
+  }
+  html:not(.hc):not(.large-text) body.playing #screen::after {
+    content:""; pointer-events:none; grid-column:2; grid-row:1/4; z-index:-1;
+    margin:0; background:#503722 url(../assets/ui/wood.png) 0 0 / 224px;
+    border:3px solid #91643b; box-shadow:0 0 0 3px #1c120b,inset 0 3px #b3824a,inset 0 -5px #312316;
+  }
+  html:not(.hc):not(.large-text) body.playing #info {
+    padding:10px 13px 0; background:none; border:0; box-shadow:none;
+  }
+  html:not(.hc):not(.large-text) body.playing #papers {
+    margin:3px 16px; padding:9px 11px; align-self:start;
+  }
+  html:not(.hc):not(.large-text) body.playing #papers :is(th,td) { padding-right:.55em; overflow-wrap:anywhere; }
+  html:not(.hc):not(.large-text) body.playing #status {
+    margin:4px 16px; align-self:start; padding:8px 10px;
+    min-height:2.8em;
+  }
+  html:not(.hc):not(.large-text) body.playing #status:empty { min-height:0; padding:0; }
+}
+@media(forced-colors:active){html body.playing #screen::after{display:none}}
+@media (max-width:560px) and (min-height:740px) {
+  html:not(.large-text) body.playing #app { padding-bottom:8px; }
+  html:not(.large-text) body.playing #screen { gap:5px; }
+}
+/* Very narrow text reflows inside the visitor's document. Keep the actual
+   text size, headers and comparison columns; never clip a long hat/paper name. */
+@media(max-width:350px) {
+  body.playing #papers table { table-layout:fixed; width:100%; }
+  body.playing #papers tr > :first-child { width:26%; }
+  body.playing #papers :is(th,td) { white-space:normal; overflow-wrap:anywhere; padding-right:.18em; padding-left:0; }
+}
+/* Scanning status may ellipsise; the fixed game name must not jump onto a
+   second line when the scanner passes through its neutral stop. */
+@media(max-width:560px) {
+  #game-name { white-space:nowrap; flex-shrink:0; }
+  #scan-status { min-width:0; }
+}
+/* Reserve the rule-check seal's position before an inspection. This prevents
+   a long rule from wrapping differently when its visible OK/Broken mark is
+   revealed. No mark or hint is rendered before the rules allow it. */
+@media(min-width:1200px) and (min-height:700px) {
+  html:not(.hc):not(.large-text) body.playing.marks-on #decrees li { position:relative; padding-inline-end:5.3em; }
+  html:not(.hc):not(.large-text) body.playing.marks-on #decrees li b { position:absolute; right:0; top:0; margin:0; white-space:nowrap; }
+  body.weighing:not(.playing) #screen { row-gap:10px; }
+  body.weighing:not(.playing) #app { padding-bottom:8px; }
+}
+/* Larger text is entitled to the original wide reading column, not the
+   decorative board's padding. Keep the visual stamp semantics and focus. */
+html.large-text:not(.hc) body.playing #choices { padding:4px; border:0; box-shadow:none; }
+html.large-text:not(.hc) body.playing #choices .btn { min-height:44px; padding:5px 4px; }
+/* The confirmation keeps the same visitor, but its layout is a different
+   surface. Its former full-height canvas must not size the new grid. */
+body.weighing #scene { contain:size; align-self:start; }

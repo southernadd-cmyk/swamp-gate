@@ -41,12 +41,16 @@ const playGames = ({ level, games }) => (async () => {
     const pt = document.querySelector('#papers table'); if (!pa0() && pt && pt.getBoundingClientRect().right > box('papers').right + 1) note(tag + ': papers too wide', 1);
     const st = box('status'), last = [...document.querySelectorAll('#info > :not([hidden])')].at(-1).getBoundingClientRect(), pa = document.getElementById('papers');
     if (last.bottom > st.top + 1) note(tag + ': notes over status', last.bottom - st.top);
-    if (box('canvas').bottom > (pa.hidden ? st.top : box('papers').top) + 1) note(tag + ': picture overlaps', 1);
-    if (!pa.hidden && box('papers').top - box('canvas').bottom > 30) note(tag + ': papers far from the toad', box('papers').top - box('canvas').bottom);
+    // The roomy guard booth now places papers beside the scene. Check real
+    // rectangle intersections in either layout, and preserve adjacency below
+    // the scene on compact layouts.
+    const pic = box('canvas'), paper = box('papers'), intersects = (a, b) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+    if (intersects(pic, st) || (!pa.hidden && intersects(pic, paper))) note(tag + ': picture overlaps', 1);
+    if (!pa.hidden && paper.left < pic.right && paper.right > pic.left && paper.top - pic.bottom > 30) note(tag + ': papers far from the toad', paper.top - pic.bottom);
     const scale = box('canvas').width / document.getElementById('canvas').width; if (scale < 6) note(tag + ': toad small, scale', scale);
     // Look closely must not move the picture, unless the words below it need a third line.
-    if (st.height < 60 && window.gateAt && window.gateAt.night === tag0().split(' · ')[0] && Math.abs(window.gateAt.top - box('papers').top) > 1) note(tag + ': papers moved', Math.abs(window.gateAt.top - box('papers').top));
-    window.gateAt = { night: tag0().split(' · ')[0], top: box('papers').top };
+    if (st.height < 60 && window.gateAt && window.gateAt.visitor === tag0() && window.gateAt.visible && !pa.hidden && Math.abs(window.gateAt.top - box('papers').top) > 1) note(tag + ': papers moved', Math.abs(window.gateAt.top - box('papers').top));
+    window.gateAt = { visitor: tag0(), visible: !pa.hidden, top: box('papers').top };
     if (box('canvas').width < 330) note(tag + ': picture small', box('canvas').width);
   };
   for (let g = 0; g < games; g++) {
@@ -97,7 +101,7 @@ const playTo = async (page, level, until) => { await page.evaluate(({ level, unt
 (async () => {
   const server = spawn(process.execPath, [path.join(__dirname, 'serve.cjs'), PORT], { stdio: ['ignore', 'pipe', 'inherit'] });
   await new Promise(r => server.stdout.once('data', r));
-  const browser = await chromium.launch(), jobs = [];
+  const browser = await chromium.launch(process.env.SWAMP_CHROMIUM_EXECUTABLE ? { executablePath: process.env.SWAMP_CHROMIUM_EXECUTABLE, args: ['--disable-gpu'] } : {}), jobs = [];
   const job = (name, fn) => ONLY.test(name) && jobs.push(fn().then(() => console.log('done  ' + name), e => failures.push(name + ': ' + e.message.split('\n')[0])));
   try {
     for (const size of [[1280, 720], [1366, 768], [1024, 768]]) for (const text of ['standard', 'large']) job(`games ${size} ${text}`, async () => {
