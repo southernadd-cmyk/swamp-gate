@@ -315,16 +315,30 @@
       text = letIn ? 'Right. No rules broken.' : e.role === 'spy' ? 'Right. That was a spy.' : 'Right. ' + why();
     }
     if (kind === 'wrong') run.slips = (run.slips || 0) + 1;
-    run.log.push({ i: run.index, letIn: passed });
     if (run.streak >= CALM_AFTER[run.level]) { run.streak = 0; if (run.suspicion > 0) run.suspicion--; }
     run.suspicion = Math.min(run.suspicion, MAX_SUSPICION);
     const change = run.suspicion - before;
     if (change > 0) text += ' Suspicion is now ' + run.suspicion + ' of ' + MAX_SUSPICION + '.';
     if (change < 0) text += ' Good work: suspicion drops to ' + run.suspicion + '.';
+    // Save exactly what was shown, not a reconstruction of the encounter.
+    run.log.push({ i: run.index, letIn: passed, choice: letIn, feedback: text, before, after: run.suspicion });
     run.index++;
     if (run.suspicion >= MAX_SUSPICION) run.phase = 'caught';
     else if (run.index >= run.queue.length) afterGate(run);
     return { kind, text, change, toad: t, letIn: passed };
+  }
+  // The gate review is only available after the gate has closed. Old saves
+  // recorded passage, not attempted choices or feedback; never guess those.
+  function gateReview(run) {
+    if (!['night-over', 'caught', 'end'].includes(run.phase)) return [];
+    return run.log.filter(l => l.i < run.index).map(l => ({
+      number: l.i + 1,
+      decision: typeof l.choice === 'boolean' ? (l.choice ? 'You chose to let them through.' : 'You chose to turn them away.') :
+        (l.letIn ? 'This toad passed the gate.' : 'This toad did not pass the gate.'),
+      feedback: typeof l.feedback === 'string' && l.feedback ? l.feedback : 'Earlier save: feedback was not recorded.',
+      suspicion: Number.isInteger(l.before) && Number.isInteger(l.after) ?
+        'Suspicion: ' + l.before + ' to ' + l.after + ' of ' + MAX_SUSPICION + '.' : null,
+    }));
   }
   function afterGate(run) {
     // Seats still empty when nobody else will ask, and somebody was turned away.
@@ -409,6 +423,6 @@
       ['plan', 'intro', 'play', 'questions', 'offer', 'night-over', 'caught', 'end'].includes(r.phase) && typeof r.start === 'string';
   }
 
-  return { NIGHTS, MAX_SUSPICION, LEVELS, DECREES, PLAN, SPIES, SEATS, ASKERS, PEOPLE, PLANS, QUESTIONS, CROWD, DEEDS, pendingDeed, doDeed, has, kindness, plansFor, choosePlan, tillyCost, planSpies, seatsLeft, seatCost, warned, question, answer, reply, FEATURES, byId, newRun, nextNight, retryNight, decide, validRun, rating,
+  return { NIGHTS, MAX_SUSPICION, LEVELS, DECREES, PLAN, SPIES, SEATS, ASKERS, PEOPLE, PLANS, QUESTIONS, CROWD, DEEDS, pendingDeed, doDeed, has, kindness, plansFor, choosePlan, tillyCost, planSpies, seatsLeft, seatCost, warned, question, answer, reply, FEATURES, byId, newRun, nextNight, retryNight, decide, gateReview, validRun, rating,
     decreesOf, tonight, friendsTonight, intentionWaiting, intentionCue, toadOf, brokenBy, describe, compare, papersWords, honest, headOf, fieldsFor, papersFor, PAGES, lessons, taught, known, tipMatches, tipParts, mismatches };
 });
