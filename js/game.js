@@ -90,7 +90,7 @@
   // The little pictures on the buttons, in the order they sit in assets/ui/icons.png.
   const ICONS = ['point', 'in', 'out', 'look', 'compare', 'rules', 'menu', 'next', 'back', 'skip', 'read', 'boat', 'lamp', 'cog', 'help', 'heart', 'door', 'home', 'talk', 'again', 'leaf', 'hush'];
   const ICON_FOR = { in: 'in', out: 'out', look: 'look', compare: 'compare', rules: 'rules', menu: 'menu', next: 'next', back: 'back', skip: 'skip', read: 'read', boat: 'boat', continue: 'lamp', new: 'boat', how: 'help', settings: 'cog', credits: 'leaf',
-    exit: 'door', main: 'home', album: 'leaf', previous: 'back', start: 'in', again: 'again', all: 'again', happy: 'heart', yes: 'talk', no: 'hush', lastpage: 'lamp', resume: 'next', none: 'hush', a0: 'talk', a1: 'talk', a2: 'talk', lock: 'in', letter: 'rules', song: 'talk', crowd: 'compare', run: 'skip',
+    exit: 'door', main: 'home', album: 'leaf', review: 'rules', previous: 'back', start: 'in', again: 'again', all: 'again', happy: 'heart', yes: 'talk', no: 'hush', lastpage: 'lamp', resume: 'next', none: 'hush', a0: 'talk', a1: 'talk', a2: 'talk', lock: 'in', letter: 'rules', song: 'talk', crowd: 'compare', run: 'skip',
     auto: 'again', speed: 'skip', tts: 'read', voice: 'talk', describe: 'look', marks: 'rules', contrast: 'lamp', text: 'help' };
   function icon(id) { const i = el('span', undefined, 'ico'); i.setAttribute('aria-hidden', 'true'); i.style.setProperty('--i', ICONS.indexOf(ICON_FOR[id] || 'leaf')); return i; }
   const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -537,21 +537,39 @@
 
   const nameList = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
   const nameOf = c => R.PEOPLE[c.who].name;
-  function showNightOver() {
-    scene.pond(run.crew.map(c => sprite(c.toad)));
-    const paras = takeResult().concat(S.parting(run), run.crew.length ? 'In the boat: ' + nameList(run.crew.map(nameOf)) + '. It has ' + seatWords(R.seatsLeft(run)) + ' left.' : 'Nobody is in the boat yet. It has ' + seatWords(R.seatsLeft(run)) + '.');
-    const later = run.missed.filter(m => m.due > run.night);
-    if (later.length) paras.push({ text: 'Left behind, and may try again: ' + nameList(later.map(nameOf)) + '.', className: 'note' });
-    show({
-      title: 'Night ' + run.night + ' is over', paragraphs: paras, say: 'Night ' + run.night + ' is over. ' + paras.map(p => p.text || p).join(' '),
-      choices: [{ id: 'next', label: 'Next night', act: () => { R.nextNight(run); saveRun(); startNight(); } }, { id: 'main', label: 'Save and go to main menu', act: () => showMain('continue') }],
+  // Optional, one resolved gate encounter per page. No queue inspection,
+  // state changes, new clues or forced selections.
+  function reviewChoice(back) {
+    const rows = R.gateReview(run);
+    return rows.length ? [{ id: 'review', label: 'Review gate decisions', act: () => showGateReview(rows, 0, back) }] : [];
+  }
+  function showGateReview(rows, page, back) {
+    const row = rows[page];
+    const title = 'Night ' + run.night + ' gate review · ' + (page + 1) + ' of ' + rows.length;
+    const paragraphs = ['Toad ' + row.number + '. ' + row.decision, row.feedback, ...(row.suspicion ? [row.suspicion] : [])];
+    show({ title, portrait: 'henchman', paragraphs, say: title + '. ' + paragraphs.join(' '),
+      choices: [
+        ...(page < rows.length - 1 ? [{ id: 'next', label: 'Next decision', act: () => showGateReview(rows, page + 1, back) }] : []),
+        ...(page > 0 ? [{ id: 'previous', label: 'Previous decision', act: () => showGateReview(rows, page - 1, back) }] : []),
+        { id: 'back', label: 'Back to night result', act: back },
+      ],
     });
   }
-  function showCaught() {
-    const paras = takeResult().concat('“That is enough for tonight,” says the Henchman, and shuts the gate himself.', run.night === R.NIGHTS ? 'You can try the last night again, with the same plan or a new one.' : 'You can try this night again. The toadz will come in the same order.', JSON.parse(run.start).suspicion ? 'Suspicion will start 1 lower than last time.' : 'Turning somebody away keeps suspicion down.');
+  function showNightOver(keepId = null, savedParas = null) {
+    scene.pond(run.crew.map(c => sprite(c.toad)));
+    const paras = savedParas || takeResult().concat(S.parting(run), run.crew.length ? 'In the boat: ' + nameList(run.crew.map(nameOf)) + '. It has ' + seatWords(R.seatsLeft(run)) + ' left.' : 'Nobody is in the boat yet. It has ' + seatWords(R.seatsLeft(run)) + '.');
+    const later = run.missed.filter(m => m.due > run.night);
+    if (!savedParas && later.length) paras.push({ text: 'Left behind, and may try again: ' + nameList(later.map(nameOf)) + '.', className: 'note' });
     show({
-      title: 'The gate is shut', portrait: 'henchman', paragraphs: paras, say: paras.join(' '),
-      choices: [{ id: 'again', label: 'Try this night again', act: retry }, { id: 'main', label: 'Save and go to main menu', act: () => showMain('continue') }],
+      title: 'Night ' + run.night + ' is over', paragraphs: paras, keepId, say: 'Night ' + run.night + ' is over. ' + paras.map(p => p.text || p).join(' '),
+      choices: [{ id: 'next', label: 'Next night', act: () => { R.nextNight(run); saveRun(); startNight(); } }, { id: 'main', label: 'Save and go to main menu', act: () => showMain('continue') }, ...reviewChoice(() => showNightOver('review', paras))],
+    });
+  }
+  function showCaught(keepId = null, savedParas = null) {
+    const paras = savedParas || takeResult().concat('“That is enough for tonight,” says the Henchman, and shuts the gate himself.', run.night === R.NIGHTS ? 'You can try the last night again, with the same plan or a new one.' : 'You can try this night again. The toadz will come in the same order.', JSON.parse(run.start).suspicion ? 'Suspicion will start 1 lower than last time.' : 'Turning somebody away keeps suspicion down.');
+    show({
+      title: 'The gate is shut', portrait: 'henchman', paragraphs: paras, keepId, say: paras.join(' '),
+      choices: [{ id: 'again', label: 'Try this night again', act: retry }, { id: 'main', label: 'Save and go to main menu', act: () => showMain('continue') }, ...reviewChoice(() => showCaught('review', paras))],
     });
   }
   function retry() { R.retryNight(run); saveRun(); if (run.phase === 'plan') showPlan(); else showIntro(); }
