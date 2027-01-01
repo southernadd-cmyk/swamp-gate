@@ -76,7 +76,7 @@ const playGames = ({ level, games }) => (async () => {
     }
   }
   btn('Main menu').click(); check();
-  for (const m of ['Settings', 'Credits', 'How to play']) { btn(m).click(); check(); if (m[0] === 'H') for (let i = 0; i < 9; i++) { btn('Next page').click(); check(); } btn('Back').click(); }
+  for (const m of ['Settings', 'Credits', 'How to play']) { btn(m).click(); check(); if (m[0] === 'H') { for (let i = 0; i < 8; i++) { btn('Next page').click(); check(); } btn('Finish guide').click(); } else btn('Back').click(); }
   return { issues, ended, screens, seen: Object.keys(seen).length };
 })();
 const night = (page, level, n, extra = {}) => page.evaluate(({ level, n, extra }) => {
