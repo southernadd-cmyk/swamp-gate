@@ -21,3 +21,5 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: node tools/check-intention.cjs
       - run: node tools/check-desk.cjs
+
+      - run: node tools/check-album.cjs

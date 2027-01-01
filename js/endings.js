@@ -295,6 +295,16 @@
     const happy = crew.filter(w => w !== hurt).concat(byFriend, named ? [] : ['tilly']);
     return { id: fate.id, title: fate.title, free: !!fate.free, happy, fetched: byFriend, pages: out, last };
   }
+  // The two core paragraphs of a fate are the same in every playthrough.
+  // Album entries therefore work even for older saves which only keep fate IDs.
+  // Do not expose helper lines, cast combinations or other undiscovered details.
+  function album(found) {
+    const ids = new Set(Array.isArray(found) ? found : []);
+    const entries = FATES.filter(f => ids.has(f.id)).map(({ id, title, who, paras }) => ({
+      id, title, who, paras: paras.slice(),
+    }));
+    return { entries, total: FATES.length, remaining: FATES.length - entries.length };
+  }
   // A nudge towards an ending not seen yet. Moves on to another one each time.
   function hint(found, turn) {
     const left = FATES.filter(f => !found.includes(f.id)), two = left.filter(f => f.by.length === 2), from = two.length ? two : left;
@@ -304,5 +314,5 @@
   }
   const stories = () => (typeof module === 'object' && module.exports ? require('./story.js') : self.GateStory).DEEDS;
   const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
-  return { ORDER, FATES, PAIRS, TROUBLES, TILLY, SINGLE, SEEN, GATE, LEFT, FETCHED, SCAR, AFTER, EVERYONE, maskOf, fateOf, tell, hint };
+  return { ORDER, FATES, PAIRS, TROUBLES, TILLY, SINGLE, SEEN, GATE, LEFT, FETCHED, SCAR, AFTER, EVERYONE, maskOf, fateOf, tell, hint, album };
 });

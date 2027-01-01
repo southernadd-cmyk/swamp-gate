@@ -99,3 +99,28 @@ test('no night is ever a dead end, even from the worst start', () => {
     assert.equal(run.phase, 'end', level + ' ' + s + ' stuck on night ' + run.night); assert.ok(run.tilly); assert.ok(retries < 25);
   }
 });
+
+test('the album exposes only discovered fate passages, even for older or malformed saves', () => {
+  for (const found of [undefined, null, 'signed', {}, []]) {
+    assert.deepEqual(E.album(found), { entries: [], total: 26, remaining: 26 });
+  }
+  const found = ['alone', 'signed', 'alone', 'unknown'];
+  const album = E.album(found);
+  assert.equal(album.remaining, 24);
+  assert.equal(album.total, 26);
+  assert.deepEqual(album.entries.map(e => e.id), ['signed', 'alone']);
+  assert.deepEqual(found, ['alone', 'signed', 'alone', 'unknown']);
+  assert.deepEqual(E.album(E.FATES.map(f => f.id)).remaining, 0);
+  assert.ok(album.entries.every(e => Object.keys(e).sort().join() === 'id,paras,title,who'));
+  // Every actual story includes that exact common passage, even when
+  // optional helpers or a different boat make the rest of the story unique.
+  for (let m = 0; m < 2048; m++) {
+    const story = E.tell(E.ORDER.filter((w, i) => m >> i & 1));
+    const entry = E.album([story.id]).entries[0];
+    const original = story.pages.find(p => p.title === story.title);
+    assert.deepEqual(entry.paras, original.paras.slice(0, entry.paras.length));
+    assert.equal(entry.who, original.who);
+  }
+  album.entries[0].paras.push('changed');
+  assert.equal(E.album(['signed']).entries[0].paras.length, 2);
+});
