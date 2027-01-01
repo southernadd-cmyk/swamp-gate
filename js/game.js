@@ -108,6 +108,7 @@
     $('body').replaceChildren(...(spec.paragraphs || []).map(t => typeof t === 'string' ? el('p', t) : el('p', t.text, t.className)));
     $('body').hidden = !(spec.paragraphs || []).length;
     document.body.classList.toggle('guide', !!spec.cards);
+    document.body.classList.toggle('howto', !!spec.howto);
     document.body.classList.toggle('telling', !!spec.portrait);
     document.body.classList.toggle('asking', !!spec.evidence);
     document.body.classList.toggle('night', !!spec.night);
@@ -549,14 +550,18 @@
     const rows = R.gateReview(run);
     return rows.length ? [{ id: 'review', label: 'Review gate decisions', act: () => showGateReview(rows, 0, back) }] : [];
   }
-  function showGateReview(rows, page, back) {
+  function showGateReview(rows, page, back, turned = null) {
     const row = rows[page];
     const title = 'Night ' + run.night + ' gate review · ' + (page + 1) + ' of ' + rows.length;
     const paragraphs = ['Toad ' + row.number + '. ' + row.decision, row.feedback, ...(row.suspicion ? [row.suspicion] : [])];
-    show({ title, portrait: 'henchman', paragraphs, say: title + '. ' + paragraphs.join(' '),
+    // Keep the page-turn action only while it still exists. At either end,
+    // return to the neutral stop rather than highlighting a different decision.
+    const keepId = turned === 'next' && page < rows.length - 1 ? 'next' :
+      turned === 'previous' && page > 0 ? 'previous' : null;
+    show({ title, portrait: 'henchman', paragraphs, keepId, say: title + '. ' + paragraphs.join(' '),
       choices: [
-        ...(page < rows.length - 1 ? [{ id: 'next', label: 'Next decision', act: () => showGateReview(rows, page + 1, back) }] : []),
-        ...(page > 0 ? [{ id: 'previous', label: 'Previous decision', act: () => showGateReview(rows, page - 1, back) }] : []),
+        ...(page < rows.length - 1 ? [{ id: 'next', label: 'Next decision', act: () => showGateReview(rows, page + 1, back, 'next') }] : []),
+        ...(page > 0 ? [{ id: 'previous', label: 'Previous decision', act: () => showGateReview(rows, page - 1, back, 'previous') }] : []),
         { id: 'back', label: 'Back to night result', act: back },
       ],
     });
@@ -757,13 +762,13 @@
     ['Your switches', ['The highlight moves by itself. Wait for your choice, then press your switch.', 'Press your Next switch to move the highlight. Press your Select switch to choose.']],
   ];
   function showHowTo(page, back, turned = false) {
-    const [title, instructions] = HOW[page], paras = title === 'Your switches' ? [instructions[scan.mode === 'auto' ? 0 : 1]] : instructions, next = (page + 1) % HOW.length, read = title + '. ' + paras.join(' ');
+    const [title, instructions] = HOW[page], paras = title === 'Your switches' ? [instructions[scan.mode === 'auto' ? 0 : 1]] : instructions, next = page + 1, last = next === HOW.length, read = title + '. ' + paras.join(' ');
     show({
-      title: 'How to play: ' + title, paragraphs: paras.concat({ text: 'Page ' + (page + 1) + ' of ' + HOW.length, className: 'note' }), keepId: turned ? 'next' : null, say: read,
+      title: 'How to play: ' + title, howto: true, paragraphs: paras.concat({ text: 'Page ' + (page + 1) + ' of ' + HOW.length, className: 'note' }), keepId: turned && !last ? 'next' : null, say: read,
       choices: [
-        { id: 'next', label: 'Next page: ' + HOW[next][0], act: () => showHowTo(next, back, true) },
+        ...(last ? [{ id: 'back', label: 'Finish guide', act: back }] : [{ id: 'next', label: 'Next page: ' + HOW[next][0], act: () => showHowTo(next, back, true) }]),
         { id: 'read', label: 'Read this page', act: () => speakHeld(read) },
-        { id: 'back', label: 'Back', act: back },
+        ...(last ? [] : [{ id: 'back', label: 'Back', act: back }]),
       ],
     });
   }

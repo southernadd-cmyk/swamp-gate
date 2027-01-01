@@ -477,3 +477,11 @@ body.weighing #scene { contain:size; align-self:start; }
   html.pixel:not(.large-text) body.title h1 { font-size:32px; line-height:36px; }
   html:not(.large-text) body.title #screen { row-gap:6px; }
 }
+
+/* The How to Play guide is text-only on compact portrait screens: the
+   decorative gate scene must not push the paging controls off-screen. */
+@media (max-width: 560px) {
+  body.howto #scene { display: none; }
+  body.howto #screen { grid-template: "info" auto "status" auto "choices" auto / minmax(0, 1fr); align-content: start; }
+  body.howto #status:empty { display: none; }
+}
