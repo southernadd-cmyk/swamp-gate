@@ -108,6 +108,7 @@
     $('body').replaceChildren(...(spec.paragraphs || []).map(t => typeof t === 'string' ? el('p', t) : el('p', t.text, t.className)));
     $('body').hidden = !(spec.paragraphs || []).length;
     document.body.classList.toggle('guide', !!spec.cards);
+    document.body.classList.toggle('howto', !!spec.howto);
     document.body.classList.toggle('telling', !!spec.portrait);
     document.body.classList.toggle('asking', !!spec.evidence);
     document.body.classList.toggle('night', !!spec.night);
@@ -763,7 +764,7 @@
   function showHowTo(page, back, turned = false) {
     const [title, instructions] = HOW[page], paras = title === 'Your switches' ? [instructions[scan.mode === 'auto' ? 0 : 1]] : instructions, next = page + 1, last = next === HOW.length, read = title + '. ' + paras.join(' ');
     show({
-      title: 'How to play: ' + title, paragraphs: paras.concat({ text: 'Page ' + (page + 1) + ' of ' + HOW.length, className: 'note' }), keepId: turned && !last ? 'next' : null, say: read,
+      title: 'How to play: ' + title, howto: true, paragraphs: paras.concat({ text: 'Page ' + (page + 1) + ' of ' + HOW.length, className: 'note' }), keepId: turned && !last ? 'next' : null, say: read,
       choices: [
         ...(last ? [{ id: 'back', label: 'Finish guide', act: back }] : [{ id: 'next', label: 'Next page: ' + HOW[next][0], act: () => showHowTo(next, back, true) }]),
         { id: 'read', label: 'Read this page', act: () => speakHeld(read) },
