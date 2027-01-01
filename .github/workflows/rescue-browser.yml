@@ -24,6 +24,7 @@ jobs:
 
       - run: node tools/check-album.cjs
       - run: node tools/check-review-pages.cjs
+      - run: node tools/check-title-fit.cjs
   offline-browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 8
