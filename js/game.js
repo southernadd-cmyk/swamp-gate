@@ -90,7 +90,7 @@
   // The little pictures on the buttons, in the order they sit in assets/ui/icons.png.
   const ICONS = ['point', 'in', 'out', 'look', 'compare', 'rules', 'menu', 'next', 'back', 'skip', 'read', 'boat', 'lamp', 'cog', 'help', 'heart', 'door', 'home', 'talk', 'again', 'leaf', 'hush'];
   const ICON_FOR = { in: 'in', out: 'out', look: 'look', compare: 'compare', rules: 'rules', menu: 'menu', next: 'next', back: 'back', skip: 'skip', read: 'read', boat: 'boat', continue: 'lamp', new: 'boat', how: 'help', settings: 'cog', credits: 'leaf',
-    exit: 'door', main: 'home', start: 'in', again: 'again', all: 'again', happy: 'heart', yes: 'talk', no: 'hush', lastpage: 'lamp', resume: 'next', none: 'hush', a0: 'talk', a1: 'talk', a2: 'talk', lock: 'in', letter: 'rules', song: 'talk', crowd: 'compare', run: 'skip',
+    exit: 'door', main: 'home', album: 'leaf', previous: 'back', start: 'in', again: 'again', all: 'again', happy: 'heart', yes: 'talk', no: 'hush', lastpage: 'lamp', resume: 'next', none: 'hush', a0: 'talk', a1: 'talk', a2: 'talk', lock: 'in', letter: 'rules', song: 'talk', crowd: 'compare', run: 'skip',
     auto: 'again', speed: 'skip', tts: 'read', voice: 'talk', describe: 'look', marks: 'rules', contrast: 'lamp', text: 'help' };
   function icon(id) { const i = el('span', undefined, 'ico'); i.setAttribute('aria-hidden', 'true'); i.style.setProperty('--i', ICONS.indexOf(ICON_FOR[id] || 'leaf')); return i; }
   const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -269,15 +269,17 @@
     scene.title(titleToadz);
     const choices = [];
     if (run) choices.push({ id: 'continue', label: run.phase === 'end' && run.tilly ? 'Continue: the ending' : 'Continue: night ' + run.night, act: resume });
+    const collection = E.album(best.fates);
     choices.push(
       { id: 'new', label: 'New game', act: showLevel },
       { id: 'how', label: 'How to play', act: () => showHowTo(0, () => showMain('how')) },
       ...(happyCount() ? [{ id: 'happy', label: 'Happy endings: ' + happyCount() + ' of 12', act: () => showHappy(() => showMain('happy')) }] : []),
+      { id: 'album', label: 'Endings album', act: () => showAlbum(() => showMain('album')) },
       { id: 'settings', label: 'Settings', act: () => showSettings(() => showMain('settings')) },
       { id: 'credits', label: 'Credits', act: showCredits },
       { id: 'exit', label: 'Exit game', act: exitGame });
     const paras = ['King Gremplin has locked your sister in his tower. She is safe while you guard his gate and follow his rules. You are going to have to break them.'];
-    const found = E.FATES.filter(f => (best.fates || []).includes(f.id)).length, crews = (best.crews || []).length;
+    const found = collection.entries.length, crews = (best.crews || []).length;
     if (found) paras.push({ text: 'Endings found: ' + found + ' of ' + E.FATES.length + '. Different boats: ' + crews + '.', className: 'note' });
     const rated = R.LEVELS.filter(l => best.ratings && best.ratings[l] > 0);
     if (rated.length) paras.push({ text: 'Best rating out of 5: ' + rated.map(l => LEVEL_NAMES[l] + ' ' + best.ratings[l]).join(', ') + '.', className: 'note' });
@@ -599,6 +601,36 @@
         { id: 'all', label: 'Whole ending again', act: again },
         { id: 'main', label: 'Main menu', act: () => { endRun(); showMain(); } },
       ],
+    });
+  }
+  // Read-only collection. A saved fate ID guarantees the common ending
+  // page, not the full boat-specific story or any extra helper paragraph.
+  function showAlbum(back, page = 0, keepId = null) {
+    const { entries, total, remaining } = E.album(best.fates), size = 3, pages = Math.max(1, Math.ceil(entries.length / size));
+    page = Math.max(0, Math.min(page, pages - 1));
+    const title = 'Endings album: ' + entries.length + ' of ' + total;
+    const text = remaining === 0 ? 'Every ending discovered.' : remaining === 1 ? '1 ending still undiscovered.' : remaining + ' endings still undiscovered.';
+    const paras = [text, entries.length ? 'Revisit the main ending pages you have earned. The rest of each escape story depends on that journey.' : 'New pages are added when you discover an ending. Unread endings stay sealed.'];
+    if (pages > 1) paras.push('Page ' + (page + 1) + ' of ' + pages + '.');
+    scene.title(titleToadz);
+    show({
+      title, paragraphs: paras, say: title + '. ' + paras.join(' '), keepId,
+      choices: entries.slice(page * size, (page + 1) * size).map(entry => ({
+        id: 'fate-' + entry.id, label: entry.title, act: () => showAlbumPage(entry.id, () => showAlbum(back, page, 'fate-' + entry.id))
+      })).concat(
+        page > 0 ? [{ id: 'previous', label: 'Previous page', act: () => showAlbum(back, page - 1) }] : [],
+        page + 1 < pages ? [{ id: 'next', label: 'Next page', act: () => showAlbum(back, page + 1) }] : [],
+        [{ id: 'back', label: 'Back', act: back }]),
+    });
+  }
+  function showAlbumPage(id, back) {
+    const entry = E.album(best.fates).entries.find(e => e.id === id);
+    if (!entry) { back(); return; }
+    const read = entry.title + '. ' + entry.paras.join(' ');
+    show({
+      title: entry.title, portrait: entry.who, paragraphs: entry.paras, say: read,
+      choices: [{ id: 'back', label: 'Back to album', act: back },
+        { id: 'read', label: 'Read this again', act: () => speakHeld(read) }],
     });
   }
   // Everybody can have a happy ending, but not all in one game. This is who has, and who is still waiting.

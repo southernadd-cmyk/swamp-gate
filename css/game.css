@@ -469,3 +469,11 @@ html.large-text:not(.hc) body.playing #choices .btn { min-height:44px; padding:5
 /* The confirmation keeps the same visitor, but its layout is a different
    surface. Its former full-height canvas must not size the new grid. */
 body.weighing #scene { contain:size; align-self:start; }
+
+/* An extra title choice must not push the returning player's menu off a
+   tall phone. Preserve the artwork, normal reading size and scan targets. */
+@media (max-width:560px) and (min-height:740px) {
+  html:not(.large-text) body.title #scene { width: min(100%, 210px); justify-self:center; }
+  html.pixel:not(.large-text) body.title h1 { font-size:32px; line-height:36px; }
+  html:not(.large-text) body.title #screen { row-gap:6px; }
+}

@@ -10,6 +10,7 @@ A story and deduction game for one or two switches. King Gremplin has locked you
 - Read the secret note, recognise genuine requests for passage and watch out for spies. Mistakes and risky choices add suspicion; good gate work lowers it. At five suspicion, retry the night.
 - Decide which refugees can help with the rescue and balance a limited number of seats against future requests. Before allocating a scarce seat, **Give this toad a seat?** explains the seats left, future requests and possible suspicion costs without identifying a friend or spy. **Go back** keeps the seat; **Give the seat** commits the decision. Answer the Henchman's questions using the gate log, then plan Tilly's rescue.
 - From Happy endings, optionally choose an intention for a still-waiting character before a new game. The known note and whispered requests remind you of your intention without identifying the visitor or changing any rule.
+- Open the **Endings album** from the main menu to see how many of the 26 endings you have discovered and reread their main ending pages. Other outcomes remain sealed; boat-specific story details and the current run are unchanged. Earlier saves work without migration.
 - Choose Gentle (eight initial boat seats and fewer rules), Standard (six) or Tricky (five, more spies and questions). The story is the same at each difficulty. Collect five lanterns and discover 26 ending outcomes; saved happy endings accumulate across runs.
 
 ## Switch access and saves
