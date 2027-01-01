@@ -476,6 +476,16 @@ body.weighing #scene { contain:size; align-self:start; }
   html:not(.large-text) body.title #scene { width: min(100%, 210px); justify-self:center; }
   html.pixel:not(.large-text) body.title h1 { font-size:32px; line-height:36px; }
   html:not(.large-text) body.title #screen { row-gap:6px; }
+  /* Beside each other rather than a long column: the offline speech notice
+     and any saved-game/ending choices must fit without shrinking the text. */
+  html:not(.large-text) body.title #choices { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+  html:not(.large-text) body.title #choices .btn { min-width:0; padding-inline:8px; }
+  html:not(.large-text) body.title #choices .ico { display:none; } /* the full action words remain */
+  html:not(.large-text) body.title #body p { margin-bottom:.3em; }
+  html:not(.large-text) body.title #body p:last-child { margin-bottom:0; }
+  html:not(.hc):not(.large-text) body.title #body { padding-block:5px; }
+  html:not(.large-text) body.title:has(#choices .btn:nth-child(7)) #scene { width:min(100%,150px); }
+  html:not(.large-text) body.title #choices .btn:last-child:nth-child(odd) { grid-column:1 / -1; }
 }
 
 /* The How to Play guide is text-only on compact portrait screens: the
