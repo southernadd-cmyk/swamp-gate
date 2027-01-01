@@ -23,6 +23,7 @@ jobs:
       - run: node tools/check-desk.cjs
 
       - run: node tools/check-album.cjs
+      - run: node tools/check-review-pages.cjs
   offline-browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 8
