@@ -54,7 +54,7 @@
     synth: window.speechSynthesis || null, Utterance: window.SpeechSynthesisUtterance || null,
     setTimer: (f, ms) => setTimeout(f, ms), clearTimer: id => clearTimeout(id),
     // Screen readers hear game messages through the live region when the game's own speech is off.
-    announce: text => { if (!voice.enabled) { const a = $('announcer'); a.textContent = ''; a.textContent = text; } },
+    announce: text => { if (!voice.enabled || speech.offlineNotice() === 'Offline speech unavailable') { const a = $('announcer'); a.textContent = ''; a.textContent = text; } },
   });
   const hub = HubBridge.createBridge(window, scan, voice, {
     onSettings() { if (!voice.enabled) speech.cancel(); scanner.prefsChanged({ fromHub: true }); },
@@ -81,7 +81,11 @@
     if (item) { item.el.classList.add('scan-hi'); if (s.braked) item.el.classList.add('scan-paused'); }
     // On a small screen the page can be taller than the window: keep the highlight in view.
     if (item && item.el.scrollIntoView) item.el.scrollIntoView({ block: 'nearest' });
-    $('scan-status').textContent = item ? item.label : s.parked ? 'Parked. Press your switch to start scanning.' : scan.mode === 'auto' ? 'Scanning' : 'Press your Next switch to scan';
+    const scanText = item ? item.label : s.parked ? 'Parked. Press your switch to start scanning.' : scan.mode === 'auto' ? 'Scanning' : 'Press your Next switch to scan';
+    const notice = speech.offlineNotice();
+    $('scan-status').textContent = [scanText, notice].filter(Boolean).join(' · ');
+    const note = document.querySelector('.offline-speech-note');
+    if (note && notice) note.textContent = notice + '. Text remains available.';
   }
 
   // ── Screens ───────────────────────────────────────────────
@@ -279,6 +283,8 @@
       { id: 'credits', label: 'Credits', act: showCredits },
       { id: 'exit', label: 'Exit game', act: exitGame });
     const paras = ['King Gremplin has locked your sister in his tower. She is safe while you guard his gate and follow his rules. You are going to have to break them.'];
+    const notice = speech.offlineNotice();
+    if (notice) paras.push({ text: notice + '. Text remains available.', className: 'note offline-speech-note' });
     const found = collection.entries.length, crews = (best.crews || []).length;
     if (found) paras.push({ text: 'Endings found: ' + found + ' of ' + E.FATES.length + '. Different boats: ' + crews + '.', className: 'note' });
     const rated = R.LEVELS.filter(l => best.ratings && best.ratings[l] > 0);
@@ -734,6 +740,7 @@
       { id: 'back', label: 'Back', act: () => settingsBack() },
     ];
     const notes = hub.embedded ? [{ text: 'Auto scan, scan speed, speech and voice are shared with the hub.', className: 'note' }] : [];
+    if (speech.offlineNotice()) notes.push({ text: 'Offline play uses an available local device voice. Your saved voice is unchanged. Speech may not work on every device.', className: 'note' });
     show({ title: 'Settings', paragraphs: notes, choices, redraw, keepId, say: say ?? (redraw ? null : 'Settings') });
   }
 

@@ -21,7 +21,8 @@ jobs:
           node-version: 22
       - run: npm test
       # Only what the game needs is published.
-      - run: mkdir site && cp -r index.html favicon.svg cover.webp hub.config.json css js assets CREDITS.md site/
+      - run: node tools/build-site.cjs
+      - run: node tools/check-offline-manifest.cjs
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with:

@@ -52,3 +52,9 @@ The [MIT licence](LICENSE) covers this game's own source code only. The dock goo
 ### The guard’s pixel-art booth
 
 The existing pixel-art cast, scenery, fonts and game rules are unchanged. On roomy desktop, the visitor’s window sits beside a wooden notice board holding the king’s rules, the rescue clues, real visitor papers and the inspection log; the actions share a wooden counter with distinct admission/refusal stamps and labelled tools. Smaller and shorter displays put the paper table beneath the window and retain reachable controls. Larger text and high contrast keep the legible presentation, with switch-follow scrolling where necessary. All six decision/inspection actions keep their original order and selected appearance; scanning and inspecting do not stamp a decision or change the run. The browser workflow tests the actual documents before and after inspection, comparison/back, text and contrast modes.
+
+## Offline Hub downloads
+
+The Switch Game Hub can install the public runtime when connected. The built release manifest records the exact version, size and SHA-256 of each runtime file; the game-scoped worker serves that verified snapshot only when launched in downloaded mode. Normal online launches keep using the live game. Existing Hub profile saves and switch preferences remain separate from the downloaded assets. Offline speech uses an available local device voice temporarily; it may not work on every device, and the saved voice selection stays unchanged. The game retains visible text and does not wait for an unavailable voice.
+
+To assemble and verify the same Pages release locally, run `node tools/build-site.cjs` then `node tools/check-offline-manifest.cjs`. The browser acceptance test `node tools/check-offline.cjs` exercises a downloaded copy with network disconnected.
